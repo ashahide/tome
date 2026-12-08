@@ -3108,7 +3108,8 @@ const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute:
 function standalonePage(history = HISTORY) {
   const embed = (page, id, value) => {
     const json = JSON.stringify(value ?? null).replace(/</g, "\\u003c");
-    return page.replace(new RegExp(`(<script id="${id}" type="application/json">)[\\s\\S]*?(<\/script>)`), (_, open, close) => open + json + close);
+    // "</" + "script>": written whole, it would end this script once inlined.
+    return page.replace(new RegExp(`(<script id="${id}" type="application/json">)[\\s\\S]*?(${"</" + "script>"})`), (_, open, close) => open + json + close);
   };
   let page = embed(PRISTINE, "character-data", state);
   page = embed(page, "rules-data", RULES);
