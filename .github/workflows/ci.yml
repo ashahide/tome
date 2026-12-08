@@ -1,7 +1,8 @@
 # Checks for every pull request and push to develop and main.
 #
 #   into develop:  lint, unit tests, security
-#   into main:     the same, plus the browser tests and the wiki build
+#   into main:     the same, plus the browser tests and the wiki build, and
+#                  the pull request must come from develop
 #
 # The job names are the status checks the branch rulesets require; see
 # CONTRIBUTING.md before renaming one.
@@ -27,6 +28,21 @@ env:
   RUFF: ruff@0.17.6
 
 jobs:
+  source:
+    name: source branch
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pull requests into main come from develop
+        env:
+          HEAD: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD" != develop ]; then
+            echo "::error::Pull requests into main come from develop; this one is from $HEAD. Open it against develop instead."
+            exit 1
+          fi
+
   lint:
     name: lint
     runs-on: ubuntu-latest

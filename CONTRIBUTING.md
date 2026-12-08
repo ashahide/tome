@@ -23,6 +23,7 @@ GitHub Actions runs these on every pull request (`.github/workflows/ci.yml`). A 
 | `security` | zizmor audits the workflows; pip-audit checks the browser tests' pinned packages for known vulnerabilities | `develop`, `main` |
 | `browser tests` | the whole sheet in Chromium (Playwright), on the built `tome.html` | `main` |
 | `wiki build` | builds the wiki from the docs (`scripts/wiki.js`), checking every link | `main` |
+| `source branch` | a pull request into `main` comes from `develop` | `main` |
 | `codeql`, `dependency review` | GitHub code scanning and dependency review; they run once the repository is public | — |
 
 Dependabot (`.github/dependabot.yml`) opens pull requests into `develop` to keep the pinned actions and test packages current.
