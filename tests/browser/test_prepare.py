@@ -1,6 +1,6 @@
 """Preparing spells: the limit, the class's rule, usage counts, and after a long rest."""
 
-from conftest import js, settled, MISSING_TIPS
+from conftest import MISSING_TIPS, js, settled
 
 
 def prep_row(page, name):
@@ -26,7 +26,7 @@ def test_swap_one(sheet, page, tome):
     assert spells["Cure Wounds"]["prepared"] and spells["Cure Wounds"]["class"] == "Paladin"
     assert not spells["Command"]["prepared"]  # kept on the sheet, with its counts
     settled(page)
-    assert tome.api("GET", f"/api/characters/{tome.char_id}/versions")[0]["label"].startswith("Prepared spells: ")
+    assert tome.versions(page)[0]["label"].startswith("Prepared spells: ")
     page.keyboard.press("Control+z")
     assert js(page, "state.spells.find(s => s.name === 'Command').prepared") is True
     assert js(page, "state.spells.some(s => s.name === 'Cure Wounds')") is False

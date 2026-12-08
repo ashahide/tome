@@ -2,13 +2,9 @@
 
 Tome contains no rules data. It loads rules from data files in the format below: spells, classes, items and the rest of what the sheet looks up. Where those files come from is up to whoever makes them. A separate project is building them from the SRD 5.2.1. `examples/homebrew.jsonl` is a small invented example of every kind of record.
 
-`internal/ref/format.go` implements this document: if they disagree, it's a bug in one of them.
+`web/static/rules.js` implements this document: if they disagree, it's a bug in one of them.
 
-```
-tome import rules.jsonl [more.jsonl ...]
-```
-
-Each import replaces the whole rules reference with the files given. Every file is checked first, and if any check fails, nothing changes.
+A sheet uses the files chosen on Tome's start screen, or under **⋯ → Rules data**, and keeps a copy of them in its file. Choosing files replaces all the rules data a sheet has. Every file is checked first, and if any check fails, nothing changes.
 
 ## Files
 
@@ -44,7 +40,7 @@ Example: `"Choose one:\n\n• Option one.\n• Option two.\n\nd4 | Effect\n1 | N
 
 ### `source`: required, once per file
 
-Says where a file's records come from and under what terms. Tome shows `attribution` in the footer of every page and every compiled sheet file that uses the data.
+Says where a file's records come from and under what terms. Tome shows `attribution` in the footer of every sheet that uses the data.
 
 | Field | Type | |
 |---|---|---|
@@ -170,9 +166,9 @@ The sheet rolls the first dice expression in `text` when a spell has no `cantrip
 
 `skill`: `ability` and `text`. `condition`: `text`. `weapon_mastery`: `text`. `language`: `type` (`standard` or `rare`), optional `typical_speakers` and `script`.
 
-## Checks on import
+## Checks when files are chosen
 
 - **Structure:** every record has a known `kind`, the fields listed for it, and the right types and values.
 - **References:** every name a record refers to exists: a subclass's class, a spell's classes, a weapon's mastery, a background's feat.
 - **Limits:** files up to 50 MiB, strings up to 50,000 characters, and no control or invisible characters except line breaks.
-- **Characters:** after import, Tome lists any name on a character that the new data doesn't have. Those entries stay on the sheet as the player's own, keeping their notes, without rules text.
+- **Characters:** before new files replace a sheet's rules data, Tome lists any name on the character that the new data doesn't have. Those entries stay on the sheet as the player's own, keeping their notes, without rules text.

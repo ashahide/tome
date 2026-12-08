@@ -2,7 +2,7 @@
 
 import pytest
 
-from conftest import MISSING_TIPS, js
+from conftest import MISSING_TIPS, js, settled
 
 # Everything visible that shows text or takes input must sit in something with a tooltip.
 PAGE_AUDIT = """name => {
@@ -26,7 +26,7 @@ def test_page(sheet, page, name):
     sheet(name)
     if not page.locator(f"#page-{name}").count():
         pytest.skip(f"no {name} page")
-    assert js(page, f"document.body.dataset.page") == name
+    assert js(page, "document.body.dataset.page") == name
     assert page.evaluate(PAGE_AUDIT, name) == []
 
 
@@ -52,6 +52,8 @@ def test_dialogs(sheet, page):
         assert page.evaluate(MISSING_TIPS, "#rest-dialog") == []
         page.keyboard.press("Escape")
     assert page.evaluate(MISSING_TIPS, "#rest-card") == []
+    page.click("#btn-save")  # a first save starts the history
+    settled(page)
     page.click("#btn-history")
     page.wait_for_selector("#history-dialog .history-row")
     assert page.evaluate(MISSING_TIPS, "#history-dialog") == []

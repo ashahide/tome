@@ -494,14 +494,6 @@ details.feature summary .lvl { margin-left: auto; font-size: 0.75rem; color: var
 .lede { color: var(--ink-soft); margin: 0.2rem 0 1.5rem; }
 .new-char { display: flex; gap: 0.6rem; }
 .new-char input { flex: 1; font-size: 1rem; }
-.char-list { list-style: none; padding: 0; margin: 0; }
-.char-list a { display: grid; grid-template-columns: auto 1fr auto; gap: 0 1rem; align-items: center; padding: 0.7rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); margin-bottom: 0.5rem; color: inherit; text-decoration: none; }
-.char-list a:hover { border-color: var(--accent); }
-.char-list li[data-theme] a { border-left: 4px solid var(--accent); }
-.pick-name { font: 600 1.15rem var(--serif); }
-.pick-meta { grid-column: 2; color: var(--ink-soft); font-size: 0.88rem; }
-.pick-date { grid-column: 3; grid-row: 1 / span 2; align-self: center; color: var(--ink-soft); font-size: 0.8rem; }
-.char-list .empty { color: var(--ink-soft); font-style: italic; }
 .warn { background: var(--danger-soft); border-radius: 6px; padding: 0.6rem 0.9rem; }
 code { font-family: ui-monospace, monospace; font-size: 0.9em; }
 
@@ -541,9 +533,6 @@ table.origins input { width: 4rem; text-align: center; }
 .origin-checks li { font-size: 0.9rem; }
 .origin-checks li.ok { color: var(--good); }
 .origin-checks li.warn-line { margin: 0; }
-
-.pick-thumb { grid-row: 1 / span 2; width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; object-position: 50% 20%; background: var(--accent-soft); border: 2px solid var(--accent); }
-.pick-name { grid-column: 2; }
 
 /* ---------- portrait ---------- */
 .hero { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.4rem; align-items: start; }
@@ -725,7 +714,6 @@ dialog.odds-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 .rest-btns { display: flex; gap: 0.35rem; }
 .rest-hd-line { margin: 0; font-size: 0.85rem; }
 
-.picker .library { color: var(--ink-soft); font-size: 0.85rem; margin-top: 1.2rem; }
 .save-target { font-size: 0.75rem; color: var(--ink-soft); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 label.autosave { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; color: var(--ink-soft); cursor: pointer; }
 
@@ -819,23 +807,15 @@ dialog.history-dialog { width: min(44rem, 94vw); }
 .ask-form input { flex: 1; min-width: 0; }
 @media print { .ask-fab, .ask-panel { display: none !important; } }
 
-/* ---------- recently deleted (character list) ---------- */
-.deleted { margin-top: 1.2rem; }
-.deleted summary { cursor: pointer; font-weight: 600; color: var(--ink-soft); }
-.deleted-list { list-style: none; padding: 0; margin: 0.5rem 0 0; }
-.deleted-list li { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
-.deleted-list li:last-child { border-bottom: none; }
-.deleted-list .pick-name { flex: 1; }
-.deleted-list .pick-date { color: var(--ink-soft); font-size: 0.85rem; }
-.deleted-list form { margin: 0; }
-
-/* ---------- conflict banner (library file and sheet both changed) ---------- */
-.conflict-banner { background: var(--danger-soft); border: 1px solid var(--danger); border-radius: 8px; padding: 0.7rem 1rem; margin-bottom: 1rem; }
-.conflict-banner p { margin: 0 0 0.5rem; }
-.conflict-banner summary { cursor: pointer; color: var(--ink-soft); }
-.conflict-diff { margin: 0.4rem 0 0.6rem; padding-left: 1.2rem; }
-.conflict-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-@media print { .conflict-banner { display: none; } }
+/* ---------- start screen and rules data ---------- */
+.start-step { margin-bottom: 1rem; padding: 1rem 1.2rem; }
+.start-step h2 { margin: 0 0 0.4rem; font-size: 1.15rem; }
+.start-step .hint { margin: 0 0 0.6rem; }
+body.index .ask-fab, body.index .ask-panel { display: none !important; }
+.rules-sources { margin: 0.6rem 0; padding-left: 1.2rem; }
+.rules-problems { background: var(--danger-soft); border: 1px solid var(--danger); border-radius: 8px; padding: 0.6rem 1rem; margin: 0.6rem 0; }
+.rules-problems ul { margin: 0.3rem 0 0; padding-left: 1.2rem; max-height: 40vh; overflow: auto; font-size: 0.88rem; }
+.rules-problems p { margin: 0; }
 
 /* Light/dark chosen in Settings (html[data-scheme]); "Match system" leaves it unset. */
 :root[data-scheme="light"] { color-scheme: light; }

@@ -1,6 +1,6 @@
 """Conditions: switched on in the Conditions card, they change rolls, Speed and defenses."""
 
-from conftest import js, MISSING_TIPS
+from conftest import MISSING_TIPS, js
 
 ASK = "q => { const [a] = Ask.ask(q); return {name: a.entry?.name, value: a.value, lines: (a.lines || []).join(' / ')}; }"
 
@@ -25,7 +25,7 @@ def test_poisoned(sheet, page, tome):
     assert js(page, "passiveScore('Perception', 'wis')") == js(page, "10 + skillBonus('Perception', 'wis')") - 5
     assert js(page, "rollReasons('save', 'con').mode") == "normal"
     page.wait_for_function("!dirty && !saving")
-    assert tome.character()["conditions"] == ["Poisoned"]
+    assert tome.character(page)["conditions"] == ["Poisoned"]
     cond(page, "Poisoned")
     assert js(page, "attackMode(attackRows()[0])") == "normal"
 

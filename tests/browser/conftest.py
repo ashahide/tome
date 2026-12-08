@@ -1,9 +1,11 @@
-"""Browser tests for the Tome sheet.
+"""Browser tests for Tome.
 
-Each test gets its own server on a fresh copy of a template database: the
-SRD 5.2.1 test data in tests/data/srd-5.2.1.jsonl, loaded with `tome import`,
-and the test character in fixtures/paladin.json. Your own database is never
-touched. Run them with `make test-browser`.
+The tests build dist/tome.html (scripts/build.js) into a temporary folder and
+open sheet files made from it: the page with the test character in
+fixtures/paladin.json and the SRD 5.2.1 test data in tests/data/srd-5.2.1.jsonl
+filled in. Saving goes to a stand-in for the browser's file picker that
+keeps what was written in the page (window.__saves), so tests can read a save
+back or open it as a file. Run them with `make test-browser`.
 
 Set $TOME_CHROMIUM to use a particular Chromium; otherwise /usr/bin/chromium
 if it exists, else Playwright's own (`playwright install chromium`).
@@ -11,13 +13,8 @@ if it exists, else Playwright's own (`playwright install chromium`).
 
 import json
 import os
-import shutil
-import signal
-import socket
+import re
 import subprocess
-import time
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
 import pytest
@@ -27,103 +24,97 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = Path(__file__).parent / "fixtures" / "paladin.json"
 RULES = ROOT / "tests" / "data" / "srd-5.2.1.jsonl"
 
+# Stands in for the File System Access API: "files" are kept in the page, and
+# every write is appended to window.__saves.
+FAKE_FILES = """
+(() => {
+  window.__saves = [];
+  const handle = (name) => ({
+    kind: "file", name,
+    queryPermission: async () => "granted",
+    requestPermission: async () => "granted",
+    createWritable: async () => {
+      let text = "";
+      return { write: async (t) => { text += t; }, close: async () => { window.__saves.push({ name, text }); } };
+    },
+    getFile: async () => new File([window.__openText || ""], name, { type: "text/html" }),
+  });
+  window.__handle = handle;
+  window.showSaveFilePicker = async (opts) => handle(opts?.suggestedName || "sheet.html");
+  window.showOpenFilePicker = async () => [handle(window.__openName || "opened.html")];
+})();
+"""
 
-def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+
+def embed(page, ident, value):
+    """Put a JSON value into one of the page's <script type="application/json"> blocks."""
+    body = json.dumps(value).replace("<", "\\u003c")
+    out, n = re.subn(rf'(<script id="{ident}" type="application/json">).*?(</script>)',
+                     lambda m: m.group(1) + body + m.group(2), page, count=1, flags=re.S)
+    assert n == 1, ident
+    return out
 
 
-class Tome:
-    """A tome server running on its own database and library folder."""
-
-    def __init__(self, binary, db, lib):
-        self.db, self.lib = Path(db), Path(lib)
-        self.port = free_port()
-        self.base = f"http://127.0.0.1:{self.port}"
-        self.log = self.db.with_suffix(".log")
-        self.char_id = None
-        self.proc = subprocess.Popen(
-            [str(binary), "-db", str(db), "-library", str(lib), "-backups", "0", "serve", "-addr", f"127.0.0.1:{self.port}"],
-            stdout=open(self.log, "w"), stderr=subprocess.STDOUT, cwd=ROOT)
-        for _ in range(100):
-            try:
-                urllib.request.urlopen(self.base + "/", timeout=1)
-                return
-            except OSError:
-                if self.proc.poll() is not None:
-                    break
-                time.sleep(0.1)
-        raise RuntimeError(f"tome didn't start:\n{self.log.read_text()}")
-
-    def stop(self):
-        # SIGINT shuts down cleanly, so DuckDB checkpoints the database.
-        self.proc.send_signal(signal.SIGINT)
-        try:
-            self.proc.wait(10)
-        except subprocess.TimeoutExpired:
-            self.proc.kill()
-
-    def api(self, method, path, body=None, form=None):
-        data, headers = None, {}
-        if body is not None:
-            data, headers = json.dumps(body).encode(), {"Content-Type": "application/json"}
-        elif form is not None:
-            data, headers = urllib.parse.urlencode(form).encode(), {"Content-Type": "application/x-www-form-urlencoded"}
-        req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
-        with urllib.request.urlopen(req, timeout=10) as res:
-            text = res.read().decode()
-            return json.loads(text) if text and res.headers.get("Content-Type", "").startswith("application/json") else text
-
-    def character(self):
-        return self.api("GET", f"/api/characters/{self.char_id}")
-
-    def sheet(self, page_name=""):
-        return f"{self.base}/c/{self.char_id}" + (f"#{page_name}" if page_name else "")
-
-    def library_file(self):
-        """Save the character once through the API, so its library file exists; return the path."""
-        self.api("PUT", f"/api/characters/{self.char_id}", body=self.character())
-        files = list(self.lib.glob("*.html"))
-        assert len(files) == 1, files
-        return files[0]
+def page_data(page_text, ident):
+    """A JSON block of a saved page."""
+    m = re.search(rf'<script id="{ident}" type="application/json">(.*?)</script>', page_text, re.S)
+    return json.loads(m.group(1))
 
 
 @pytest.fixture(scope="session")
-def tome_bin(tmp_path_factory):
-    out = tmp_path_factory.mktemp("bin") / "tome"
-    subprocess.run(["go", "build", "-o", str(out), "."], cwd=ROOT, check=True)
+def blank(tmp_path_factory):
+    """dist/tome.html, built fresh: the page with no character in it."""
+    out = tmp_path_factory.mktemp("dist") / "tome.html"
+    subprocess.run(["node", "scripts/build.js", str(out)], cwd=ROOT, check=True, capture_output=True)
     return out
 
 
 @pytest.fixture(scope="session")
-def template(tome_bin, tmp_path_factory):
-    d = tmp_path_factory.mktemp("template")
-    db = d / "template.duckdb"
-    subprocess.run([str(tome_bin), "-db", str(db), "-backups", "0", "import", str(RULES)],
-                   check=True, capture_output=True, cwd=ROOT)
-    t = Tome(tome_bin, db, d / "lib")
-    try:
-        assert t.api("GET", "/api/ref/class-features?c=Paladin:"), "the test data has no Paladin features"
-        t.api("POST", "/characters", form={"name": "Test Paladin"})
-        (only,) = t.api("GET", "/api/characters")
-        char = json.loads(FIXTURE.read_text())
-        char["id"] = only["id"]
-        t.api("PUT", f"/api/characters/{only['id']}", body=char)
-    finally:
-        t.stop()
-    return db, only["id"]
+def rules_data():
+    """The SRD test data as a sheet keeps it, loaded and checked by rules.js."""
+    script = "const R = require('./web/static/rules.js'); const fs = require('fs');" \
+             f"process.stdout.write(JSON.stringify(R.load([{{name: 'srd-5.2.1.jsonl', data: fs.readFileSync({json.dumps(str(RULES))})}}])))"
+    return json.loads(subprocess.run(["node", "-e", script], cwd=ROOT, check=True, capture_output=True, text=True).stdout)
+
+
+class Tome:
+    """The test character's sheet file, and what saving it wrote."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def url(self, page_name=""):
+        return self.path.as_uri() + (f"#{page_name}" if page_name else "")
+
+    @staticmethod
+    def saves(page):
+        return page.evaluate("window.__saves")
+
+    def saved(self, page):
+        """The page as last saved."""
+        saves = self.saves(page)
+        assert saves, "nothing was saved"
+        return saves[-1]["text"]
+
+    def character(self, page):
+        """The character as last saved."""
+        return page_data(self.saved(page), "character-data")
+
+    def versions(self, page):
+        """The history as last saved, newest first."""
+        return page_data(self.saved(page), "history-data")["versions"]
 
 
 @pytest.fixture
-def tome(template, tome_bin, tmp_path):
-    src, char_id = template
-    db = tmp_path / "test.duckdb"
-    shutil.copy(src, db)
-    t = Tome(tome_bin, db, tmp_path / "lib")
-    t.char_id = char_id
-    yield t
-    t.stop()
+def tome(blank, rules_data, tmp_path):
+    char = json.loads(FIXTURE.read_text())
+    char["id"] = "test-paladin"
+    page = blank.read_text()
+    page = embed(page, "character-data", char)
+    page = embed(page, "rules-data", rules_data)
+    path = tmp_path / "test-paladin.html"
+    path.write_text(page)
+    return Tome(path)
 
 
 @pytest.fixture(scope="session")
@@ -136,12 +127,14 @@ def browser():
 
 
 class Errors(list):
-    """Page errors and console errors seen during a test."""
+    """Page errors, console errors and network requests seen during a test."""
 
     def watch(self, page, name=""):
         tag = f"{name}: " if name else ""
         page.on("pageerror", lambda e: self.append(f"{tag}{e}\n{(e.stack or '')[:600]}"))
         page.on("console", lambda m: m.type == "error" and self.append(f"{tag}console: {m.text}"))
+        # Tome never goes online.
+        page.on("request", lambda r: r.url.startswith(("http:", "https:")) and self.append(f"{tag}network: {r.url}"))
         return page
 
 
@@ -155,6 +148,7 @@ def errors():
 @pytest.fixture
 def context(browser):
     ctx = browser.new_context(viewport={"width": 1600, "height": 1000}, accept_downloads=True)
+    ctx.add_init_script(FAKE_FILES)
     yield ctx
     ctx.close()
 
@@ -164,14 +158,18 @@ def page(context, errors):
     return errors.watch(context.new_page())
 
 
+def open_sheet(page, url, ready="true"):
+    """Open a sheet file, with saves going to a stand-in file."""
+    page.goto(url)
+    page.wait_for_function(f"typeof state === 'object' && state && !document.querySelector('.layout').hidden && ({ready})")
+    page.evaluate("fileHandle = window.__handle('test-paladin.html')")
+    return page
+
+
 @pytest.fixture
 def sheet(page, tome):
     """Open the test character's sheet: sheet("combat")."""
-    def open_(name=""):
-        page.goto(tome.sheet(name), wait_until="networkidle")
-        page.wait_for_function("typeof state === 'object' && document.querySelector('#features-auto details')")
-        return page
-    return open_
+    return lambda name="": open_sheet(page, tome.url(name), ready="document.querySelector('#features-auto details')")
 
 
 # Helpers shared by the tests.

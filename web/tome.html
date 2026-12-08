@@ -3,25 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>{{TITLE}} — Tome</title>
+<title>Tome</title>
 <link rel="icon" href="data:,">
 <script>try { const s = localStorage.getItem("tome-scheme"); if (s) document.documentElement.dataset.scheme = s; } catch {}</script>
-<link rel="stylesheet" href="/static/sheet.css">
+<link rel="stylesheet" href="static/sheet.css">
 </head>
 <body>
 
-<!-- The character document and the reference summary are embedded here by
-     the server. The page edits the character in memory and PUTs it back to
-     /api/characters/{id} on Save.
+<!-- This page is all of Tome. Opened blank (no character below), it shows
+     the start screen: make a character from rules data files, or open a
+     sheet file. A saved sheet is this page with the character, its rules
+     data and its history filled in below (see sheet.js).
 
      Any element with data-help shows that text in a popup; derived values
      get a calculation breakdown from sheet.js. -->
-<script id="character-data" type="application/json">/*CHARACTER*/null</script>
-<script id="reference-data" type="application/json">/*REFERENCE*/null</script>
+<script id="character-data" type="application/json">null</script>
+<script id="rules-data" type="application/json">null</script>
+<script id="history-data" type="application/json">null</script>
+
+<main class="picker" id="start" hidden></main>
 
 <div class="topbar">
 <header class="toolbar">
-  <a class="home" href="/" data-help="Back to the list of all characters.">Tome</a>
+  <a class="home" data-help="Tome: open tome.html again to make another character.">Tome</a>
   <span class="save-state" id="save-state" data-help="Whether your edits are saved. With Autosave on, they save a moment after each change; otherwise press Save (or Ctrl+S). Leaving with unsaved changes asks first.">Saved</span>
   <span class="save-target" id="save-target" hidden></span>
   <div class="search" role="search">
@@ -41,12 +45,11 @@
       <button type="button" id="btn-short-rest" data-help="Short rest (1 hour): see what comes back and spend Hit Dice to heal, then finish it. Restores short-rest uses and Warlock pact slots.">Short rest</button>
       <button type="button" id="btn-long-rest" data-help="Long rest (8 hours, 2024 rules): see what comes back first: all HP and Hit Dice, spell slots and resources, and one level of Exhaustion removed.">Long rest</button>
       <a class="button" id="btn-export" href="#" download data-help="Download the character as a JSON file: a backup, or something to import elsewhere.">Export JSON</a>
-      <a class="button" id="btn-standalone" href="#" download data-help="Download one self-contained HTML file (last saved version) with the whole 2024 rules reference. Works without the server: search, Ask and adding spells, items or feats all work from the file. The library folder already keeps an up-to-date copy.">Standalone HTML</a>
-      <button type="button" id="btn-delete" class="danger-quiet" data-help="Move this character to Recently deleted on the character list. Asks first; you can restore it for 30 days.">Delete</button>
+      <button type="button" id="btn-rules" data-help="The rules data this sheet uses: where it came from, and changing it for other data files.">Rules data</button>
       <button type="button" id="btn-settings" data-help="Settings for this browser: autosave, colours, odds bars, and the keyboard shortcuts.">Settings</button>
       <label class="autosave" data-help="Save automatically a moment after each change. The setting is remembered in this browser."><input type="checkbox" id="autosave"> Autosave</label>
     </div>
-    <button type="button" id="btn-save" class="primary" data-help="Write the character to the database and its file in the library folder (Ctrl+S).">Save</button>
+    <button type="button" id="btn-save" class="primary" data-help="Save into this file (Ctrl+S).">Save</button>
   </div>
 </header>
 
@@ -356,7 +359,7 @@
       </div>
     </section>
   </main>
-  <footer class="legal"><p><b>Tome is a free, non-commercial, independent fan tool for personal use at the gaming table.</b> It is 5E compatible. It is not affiliated with, endorsed, sponsored or approved by Wizards of the Coast LLC, and it is not sold, advertised or monetized in any way. Tome itself contains no rules content: the rules shown here come from data files loaded into it, under their own terms (below). Text you type into a sheet is your own. It is a personal project: any views in it are the author's own and do not represent any employer or other affiliation.</p><!--ATTRIBUTION--></footer>
+  <footer class="legal"><p><b>Tome is a free, non-commercial, independent fan tool for personal use at the gaming table.</b> It is 5E compatible. It is not affiliated with, endorsed, sponsored or approved by Wizards of the Coast LLC, and it is not sold, advertised or monetized in any way. Tome itself contains no rules content: the rules shown here come from data files loaded into it, under their own terms (below). Text you type into a sheet is your own. It is a personal project: any views in it are the author's own and do not represent any employer or other affiliation.</p><div id="attribution"></div></footer>
 </div>
 
 <aside class="drawer" id="drawer" hidden>
@@ -375,9 +378,11 @@
 <datalist id="spell-options"></datalist>
 <datalist id="feat-options"></datalist>
 
-<script src="/static/fuzzy.js"></script>
-<script src="/static/sheet.js"></script>
-<script src="/static/whatif.js"></script>
-<script src="/static/ask.js"></script>
+<script src="static/fuzzy.js"></script>
+<script src="static/rules.js"></script>
+<script src="static/history.js"></script>
+<script src="static/sheet.js"></script>
+<script src="static/whatif.js"></script>
+<script src="static/ask.js"></script>
 </body>
 </html>

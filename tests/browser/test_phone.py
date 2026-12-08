@@ -3,7 +3,7 @@ a pinned summary, Ask full screen, and tooltips by tap."""
 
 import pytest
 
-from conftest import js
+from conftest import FAKE_FILES, js
 
 PAGES = ["character", "abilities", "skills", "combat", "rolls", "resources", "features",
          "proficiencies", "spells", "inventory", "story", "notes"]
@@ -12,6 +12,7 @@ PAGES = ["character", "abilities", "skills", "combat", "rolls", "resources", "fe
 @pytest.fixture
 def context(browser):
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    ctx.add_init_script(FAKE_FILES)
     yield ctx
     ctx.close()
 
@@ -66,6 +67,7 @@ def test_tap_targets_and_tooltips(sheet, page):
 
 
 def test_opening_a_page_starts_at_the_top(page, tome):
-    page.goto(tome.sheet("skills"), wait_until="networkidle")
+    page.goto(tome.url("skills"))
+    page.wait_for_function("typeof state === 'object' && state")
     page.wait_for_timeout(200)
     assert js(page, "scrollY") == 0

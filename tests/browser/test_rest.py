@@ -1,6 +1,6 @@
 """Short and long rests, and the rest rules from class, species and feats."""
 
-from conftest import effect, js, text
+from conftest import js, text
 
 
 def test_short_rest_hit_dice_and_cancel(sheet, page):

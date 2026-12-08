@@ -2,11 +2,15 @@
 
 /* Tome character sheet.
  *
- * The server embeds two JSON documents in the page:
- *   #character-data  the character (one document: scalars + child lists)
- *   #reference-data  a compact summary of the loaded rules reference
- * Everything here edits `state` in memory; Save PUTs it back to the server,
- * which writes it to DuckDB in one transaction and returns the stored copy.
+ * The page is the whole program, and a saved sheet is this page with three
+ * JSON documents filled in:
+ *   #character-data  the character (one document: scalars + child lists),
+ *                    or null in a blank page, which shows the start screen
+ *   #rules-data      the rules data the character uses ({format, sources,
+ *                    records}: see rules.js), or null
+ *   #history-data    the character's saved versions (see history.js)
+ * Everything here edits `state` in memory; Save writes the page, with the
+ * three documents updated, back to its file.
  */
 
 // ---------------------------------------------------------------- constants
@@ -85,34 +89,43 @@ const SIZES = { S: "Small", M: "Medium" };
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-let state = JSON.parse($("#character-data").textContent);
-const REF = JSON.parse($("#reference-data").textContent) || { empty: true };
-
-// Standalone copies (`tome html`, or Standalone HTML in the toolbar) carry the
-// rules text they need in #offline-data and work without the server. Save then
-// downloads a new copy of this file with the edited character embedded.
-const OFFLINE = $("#offline-data") ? JSON.parse($("#offline-data").textContent) : null;
-// A file's History, compiled from the database: newest versions, any
-// undecided conflict, and the save the file was built from.
-const FILE_HISTORY = $("#history-data") ? JSON.parse($("#history-data").textContent) : null;
-const PRISTINE = OFFLINE ? "<!DOCTYPE html>\n" + document.documentElement.outerHTML : null;
+const readJSON = (id) => JSON.parse($(`#${id}`)?.textContent || "null");
+let state = readJSON("character-data");
+// The page as it came from its file, before anything ran: what Save writes
+// back, with the three JSON documents replaced.
+const PRISTINE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 
 const lc = (s) => String(s ?? "").trim().toLowerCase();
 const indexBy = (list, key = "name") => new Map((list || []).map((x) => [lc(x[key]), x]));
-const refSkills = REF.skills?.length ? REF.skills : FALLBACK_SKILLS;
-const refItems = indexBy(REF.items);
-const refSpells = indexBy(REF.spells);
-const refClasses = indexBy(REF.classes);
-const refSpecies = indexBy(REF.species);
-const refMasteries = indexBy(REF.weapon_masteries);
-const refBackgrounds = indexBy(REF.backgrounds);
-const refFeats = indexBy(REF.feats);
-const refOptional = indexBy(REF.optional_features);
+
+// The rules, built from the file's rules data by useRules: REF is the
+// summary for menus and numbers, OFFLINE every rules row ("kind/name" in
+// lower case) and the class features, SOURCES the attribution.
+let RULES, REF, OFFLINE, SOURCES;
+let refSkills, refItems, refSpells, refClasses, refSpecies, refMasteries, refBackgrounds, refFeats, refOptional;
+function useRules(data) {
+  RULES = data;
+  ({ ref: REF, offline: OFFLINE, sources: SOURCES } = Rules.build(data));
+  refSkills = REF.skills?.length ? REF.skills : FALLBACK_SKILLS;
+  refItems = indexBy(REF.items);
+  refSpells = indexBy(REF.spells);
+  refClasses = indexBy(REF.classes);
+  refSpecies = indexBy(REF.species);
+  refMasteries = indexBy(REF.weapon_masteries);
+  refBackgrounds = indexBy(REF.backgrounds);
+  refFeats = indexBy(REF.feats);
+  refOptional = indexBy(REF.optional_features);
+}
+useRules(readJSON("rules-data"));
+
+// Saved versions, newest first (history.js), and the character as the file
+// had it: the first save records that as "Before history began".
+let HISTORY = History.fromFile(readJSON("history-data"));
+let BEFORE = null;
 
 let dirty = false;
 let saving = false;
-let classFeatures = [];   // fetched from /api/ref/class-features
-const textCache = new Map(); // "kind/name" -> reference row
+let classFeatures = [];   // this character's class and subclass features
 
 // ---------------------------------------------------------------- helpers
 
@@ -181,17 +194,11 @@ function rulesHTML(text) {
   return out;
 }
 
+// A rules row by kind and name; species variants need "?species=...",
+// subclasses "?class=...". Async for its callers' sake.
 async function fetchRef(kind, name, query = "") {
-  const key = `${kind}/${name}${query}`;
-  if (OFFLINE) {
-    const q = query ? "?" + new URLSearchParams(query.slice(1)).toString() : "";
-    return OFFLINE.refs[lc(`${kind}/${name}${q}`)] ?? null;
-  }
-  if (textCache.has(key)) return textCache.get(key);
-  const res = await fetch(`/api/ref/${kind}/${encodeURIComponent(name)}${query}`);
-  const row = res.ok ? await res.json() : null;
-  textCache.set(key, row);
-  return row;
+  const q = query ? "?" + new URLSearchParams(query.slice(1)).toString() : "";
+  return OFFLINE.refs[lc(`${kind}/${name}${q}`)] ?? null;
 }
 
 let toastTimer;
@@ -1934,18 +1941,10 @@ function renderResources() {
 
 // ---------------------------------------------------------------- features
 
-async function loadClassFeatures() {
-  const params = state.classes.filter((c) => c.class).map((c) => `c=${encodeURIComponent(`${c.class}:${c.subclass || ""}`)}`);
-  if (!params.length || REF.empty) { classFeatures = []; renderAutoFeatures(); return; }
-  if (OFFLINE) {
-    // The file carries every class's features: keep this character's, as the server does.
-    const specs = state.classes.filter((c) => c.class).map((c) => [c.class, c.subclass || ""]);
-    classFeatures = (OFFLINE.class_features || []).filter((f) => specs.some(([cl, sub]) => f.class === cl && (!f.subclass || f.subclass === sub)));
-    renderAutoFeatures();
-    return;
-  }
-  const res = await fetch(`/api/ref/class-features?${params.join("&")}`);
-  classFeatures = res.ok ? await res.json() : [];
+// This character's class and subclass features, from every class's.
+function loadClassFeatures() {
+  const specs = state.classes.filter((c) => c.class).map((c) => [c.class, c.subclass || ""]);
+  classFeatures = (OFFLINE.class_features || []).filter((f) => specs.some(([cl, sub]) => f.class === cl && (!f.subclass || f.subclass === sub)));
   renderAutoFeatures();
 }
 
@@ -3092,27 +3091,35 @@ function download(filename, type, text) {
 
 const fileBase = () => (state.name || "character").replace(/[\\/:*?"<>|]+/g, "_");
 
-// "2026-12-06 15:04:05" in local time, the format the database uses.
+// "2026-12-06 15:04:05" in local time.
 function localNow() {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-// The file name the server's library uses: "mira-thornfield.html".
+// A sheet's file name: "mira-thornfield.html".
 const sheetFilename = (name) => `${lc(name).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "character"}.html`;
 
 const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-// This page with the edited character embedded: what a standalone save writes.
-function standalonePage() {
-  const json = JSON.stringify(state).replace(/</g, "\\u003c");
-  return PRISTINE.replace(/(<script id="character-data" type="application\/json">)[\s\S]*?(<\/script>)/,
-    (_, open, close) => open + json + close);
+// This page with the character, its rules data and its history embedded:
+// what Save writes. JSON escapes "<", so nothing in it can close the
+// <script> it sits in.
+function standalonePage(history = HISTORY) {
+  const embed = (page, id, value) => {
+    const json = JSON.stringify(value ?? null).replace(/</g, "\\u003c");
+    return page.replace(new RegExp(`(<script id="${id}" type="application/json">)[\\s\\S]*?(<\/script>)`), (_, open, close) => open + json + close);
+  };
+  let page = embed(PRISTINE, "character-data", state);
+  page = embed(page, "rules-data", RULES);
+  page = embed(page, "history-data", History.toFile(history));
+  return page.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHTML(state.name || "Character")} — Tome</title>`);
 }
 
 // Browsers without file access (Firefox, Safari): download a new copy.
-function saveStandalone() {
-  download(sheetFilename(state.name), "text/html", standalonePage());
+function saveStandalone(history = nextHistory()) {
+  download(sheetFilename(state.name), "text/html", standalonePage(history));
+  committed(history);
   markClean(`Downloaded ${clock()}`);
   toast("This browser can't write to the file directly, so a new copy went to your downloads. Chrome, Edge and Brave save in place.", 7000);
 }
@@ -3149,8 +3156,20 @@ function setSaveTarget(text, help) {
   el.dataset.help = help || text;
 }
 
+// The history with this save in it (labelled with what happened, if
+// anything did: "Long rest"), and making it the history once written.
+let pendingLabel = "";
+function nextHistory() {
+  pendingLabel = saveLabel;
+  return History.record(HISTORY, state, saveLabel, new Date(), BEFORE);
+}
+function committed(history) {
+  HISTORY = history;
+  if (saveLabel === pendingLabel) saveLabel = "";
+}
+
 async function saveToFile({ auto = false } = {}) {
-  if (!window.showSaveFilePicker) { if (!auto) saveStandalone(); return; }
+  if (!window.showSaveFilePicker) { if (!auto) { state.updated_at = localNow(); saveStandalone(); } return; }
   if (saving) return;
   saving = true;
   try {
@@ -3171,11 +3190,13 @@ async function saveToFile({ auto = false } = {}) {
     }
     const gen = editGen;
     state.updated_at = localNow();
+    const history = nextHistory();
     const out = await fileHandle.createWritable();
-    await out.write(standalonePage());
+    await out.write(standalonePage(history));
     await out.close();
+    committed(history);
     if (editGen === gen) markClean(`Saved ${clock()}`);
-    setSaveTarget(`→ ${fileHandle.name}`, `Saved in place to ${fileHandle.name}${autosaveWanted() ? ", automatically after each change" : ""}. Open it with a running \`tome serve\` library and the server picks up your changes.`);
+    setSaveTarget(`→ ${fileHandle.name}`, `Saved in place to ${fileHandle.name}${autosaveWanted() ? ", automatically after each change" : ""}.`);
   } catch (err) {
     if (err.name === "AbortError") return; // picker cancelled
     toast(`Couldn't save to the file: ${err.message}. Downloading a copy instead.`, 8000);
@@ -3192,51 +3213,10 @@ function scheduleAutosave() {
   autosaveTimer = setTimeout(() => { if (dirty) save({ auto: true }); }, AUTOSAVE_MS);
 }
 
-// Save: to the server (which also rewrites the library file), or, for the
-// standalone file, into the file itself. Autosave saves without re-rendering,
-// so whatever you're typing in isn't disturbed.
-async function save({ auto = false } = {}) {
-  if (OFFLINE) return saveToFile({ auto });
-  if (saving) { scheduleAutosave(); return; }
-  saving = true;
-  const btn = $("#btn-save");
-  btn.disabled = true;
-  const gen = editGen;
-  const label = saveLabel;
-  if (!auto) $("#save-state").textContent = "Saving…";
-  try {
-    const res = await fetch(`/api/characters/${state.id}${label ? `?label=${encodeURIComponent(label)}` : ""}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(state),
-    });
-    if (!res.ok) throw new Error((await res.text()).trim() || res.statusText);
-    if (saveLabel === label) saveLabel = "";
-    const saved = normalize(await res.json());
-    if (auto || editGen !== gen) state.updated_at = saved.updated_at;
-    else { state = saved; renderAll(); }
-    if (editGen === gen) markClean(`${auto ? "Autosaved" : "Saved"} ${clock()}`);
-    const file = res.headers.get("X-Tome-File"), fileErr = res.headers.get("X-Tome-File-Error");
-    checkConflict(); // writing the library file may have found offline changes
-    if (file) setSaveTarget(`→ ${file.split(/[\\/]/).pop()}`, `Also written to ${file}: open it to play offline. Saving there updates it in place, and the server picks the changes up.`);
-    else if (fileErr) setSaveTarget("file not updated", `Saved to the database, but the library file couldn't be written: ${fileErr}`);
-  } catch (err) {
-    const s = $("#save-state");
-    s.textContent = auto ? "Autosave failed" : "Save failed";
-    s.className = "save-state error";
-    toast(`Save failed: ${err.message}`, 8000);
-  } finally {
-    saving = false;
-    btn.disabled = false;
-    if (editGen !== gen) scheduleAutosave();
-  }
-}
-
-async function deleteCharacter() {
-  if (!confirm(`Delete ${state.name}? It moves to Recently deleted on the character list, where you can restore it for 30 days. Its file in the library folder moves to .trash.`)) return;
-  clearTimeout(autosaveTimer);
-  const res = await fetch(`/api/characters/${state.id}`, { method: "DELETE" });
-  if (res.ok) { dirty = false; location.href = "/"; } else toast("Delete failed");
+// Save writes the page into its own file. Autosave saves without
+// re-rendering, so whatever you're typing in isn't disturbed.
+function save({ auto = false } = {}) {
+  return saveToFile({ auto });
 }
 
 
@@ -3384,50 +3364,6 @@ function changeText(c) {
   return `${label} ${c.from || "—"} → ${c.to || "—"}`;
 }
 
-// ---------------------------------------------------------------- conflicts
-// The library file and this sheet both changed before the server synced
-// them. The server kept this copy and put the file's in History; ask which
-// one to keep.
-async function checkConflict() {
-  if (!state.id) return;
-  let c;
-  // In a file, the conflict comes compiled in; deciding it is remembered in
-  // this browser, and the next sync of the file settles it in the database.
-  const decidedKey = (x) => `tome-conflict-${state.id}-${x.version}`;
-  if (OFFLINE) {
-    c = FILE_HISTORY?.conflict;
-    if (!c || localStorage.getItem(decidedKey(c))) return;
-  } else {
-    try {
-      const res = await fetch(`/api/characters/${state.id}/conflict`);
-      if (res.status !== 200) { $("#conflict-banner")?.remove(); return; }
-      c = await res.json();
-    } catch { return; }
-  }
-  const clear = async () => {
-    if (OFFLINE) localStorage.setItem(decidedKey(c), "1");
-    else {
-      const res = await fetch(`/api/characters/${state.id}/conflict`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.text()).trim());
-    }
-    banner.remove();
-  };
-  const when = whenText(c.saved_at).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase());
-  const banner = h("div", { id: "conflict-banner", class: "conflict-banner", role: "alert" },
-    h("p", {}, h("b", {}, "This character was changed in two places. "),
-      `Its library file was saved offline while this sheet was changing too. The sheet kept what it has; the file's copy is in History (${when}).`),
-    c.differences?.length ? h("details", {}, h("summary", {}, `How the file's copy differs (${c.differences.length})`),
-      h("ul", { class: "conflict-diff" }, c.differences.map((d) => h("li", {}, describeChanges([d], 1))))) : null,
-    h("div", { class: "conflict-actions" },
-      h("button", { type: "button", class: "primary small", "data-help": "Keep the sheet as it is now. The file's copy stays in History if you change your mind.",
-        onclick: async () => { try { await clear(); toast("Kept this copy. The file's copy stays in History."); } catch (err) { toast(`Couldn't update the server: ${err.message}`); } } }, "Keep this copy"),
-      h("button", { type: "button", class: "small", "data-help": "Replace the sheet with the file's copy. Undo (Ctrl+Z) brings back this one, and both stay in History.",
-        onclick: async () => { try { await clear(); await restoreVersion(c); } catch (err) { toast(`Couldn't update the server: ${err.message}`); } } }, "Use the file's copy"),
-      h("button", { type: "button", class: "small", "data-help": "See every saved version, including both copies.", onclick: openHistory }, "History")));
-  $("#conflict-banner")?.remove();
-  $("main.sheet").prepend(banner);
-}
-
 // ---------------------------------------------------------------- settings
 // Preferences kept in this browser (localStorage), applied on load.
 const SETTINGS = {
@@ -3474,7 +3410,7 @@ function openSettings() {
   odds.checked = setting("odds") !== "off";
   odds.addEventListener("change", () => setSetting("odds", odds.checked ? "on" : "off"));
   body.replaceChildren(head,
-    h("p", { class: "hint" }, OFFLINE ? "Kept in this browser, for sheet files opened from this folder." : "Kept in this browser, for every character."),
+    h("p", { class: "hint" }, "Kept in this browser, for sheet files opened from this folder."),
     h("div", { class: "settings-list" },
       h("div", { class: "setting" }, h("label", { for: "set-autosave", "data-help": "Save automatically a moment after each change." }, auto, "Autosave"),
         h("p", { class: "hint" }, "Save a moment after each change. The same as the Autosave box in the top bar.")),
@@ -3484,9 +3420,7 @@ function openSettings() {
           radio("light", "Light", "Always light."), radio("dark", "Dark", "Always dark.")),
         h("p", { class: "hint" }, "Each character's accent colour comes from their main class.")),
       h("div", { class: "setting" }, h("label", { for: "set-odds", "data-help": "Show the chance-of-success bars beside rolls." }, odds, "Odds bars"),
-        h("p", { class: "hint" }, "The small bars beside rolls showing the chance of each target number. Click one for the odds popup.")),
-      OFFLINE ? null : h("div", { class: "setting" }, h("span", { class: "setting-name" }, "Kept by the server"),
-        h("p", { class: "hint" }, "Saves go to the database, and to a file in the library folder when the server has one (tome serve -library). History keeps 200 versions; edits a few minutes apart are one entry. The database is backed up when the server starts (tome serve -backups)."))),
+        h("p", { class: "hint" }, "The small bars beside rolls showing the chance of each target number. Click one for the odds popup."))),
     h("p", {}, h("button", { type: "button", class: "small", "data-help": "Every keyboard shortcut on the sheet.", onclick: openShortcuts }, "Keyboard shortcuts")));
   show();
 }
@@ -3552,58 +3486,27 @@ async function openHistory() {
   const body = dlg.querySelector(".history-body");
   const head = h("div", { class: "odds-head" }, h("h2", {}, `History · ${state.name}`),
     h("button", { type: "button", class: "small", "data-help": "Close (Esc).", onclick: () => dlg.close() }, "×"));
-  body.replaceChildren(head, h("p", { class: "muted" }, "Loading…"));
   if (!dlg.open) { dlg.showModal(); dlg.append($("#tip")); }
-  let versions;
-  // In a sheet file, saves made since it was built aren't in History yet.
-  const unsynced = OFFLINE && FILE_HISTORY && state.updated_at !== FILE_HISTORY.updated_at;
-  try {
-    if (OFFLINE) versions = FILE_HISTORY?.versions || [];
-    else {
-      const res = await fetch(`/api/characters/${state.id}/versions`);
-      if (!res.ok) throw new Error(await res.text());
-      versions = await res.json();
-    }
-  } catch (err) { body.replaceChildren(head, h("p", { class: "muted" }, `Couldn't load the history: ${err.message}`)); return; }
+  const versions = HISTORY;
   body.replaceChildren(...[head,
     h("p", { class: "hint" }, "Every save is kept here: edits a few minutes apart are one entry, and rests and restores get their own. Restoring is undoable: what you have now stays in the history. Portraits aren't kept."),
-    OFFLINE ? h("p", { class: "hint" }, `This file carries the last ${versions.length === 1 ? "version" : `${versions.length} versions`} from when it was built. ${unsynced ? "Saves made in the file since then join History at the next tome sync; Undo covers this visit." : ""}`) : null,
+    h("p", { class: "hint" }, `This file keeps its last ${History.MAX_VERSIONS} versions.`),
     dirty ? h("p", { class: "hint warn" }, "You have unsaved changes; restoring replaces them (Undo brings them back).") : null,
     versions.length ? h("ol", { class: "history-list" }, versions.map((v, i) => h("li", { class: "history-row" },
       explain(h("span", { class: "hist-when" }, whenText(v.saved_at)), v.started_at !== v.saved_at ? `Edits saved from ${v.started_at} to ${v.saved_at}.` : `Saved ${v.saved_at}.`),
       h("span", { class: "hist-what" },
         v.label ? h("b", {}, v.label) : null,
         h("span", { class: "muted" }, v.changes.length ? describeChanges(v.changes, 4) : v.label ? "" : "No changes")),
-      i === 0 && !dirty && !unsynced ? explain(h("span", { class: "hist-current" }, "current"), "This is what the sheet shows now.")
+      i === 0 && !dirty ? explain(h("span", { class: "hist-current" }, "current"), "This is what the sheet shows now.")
         : h("button", { type: "button", class: "small", "data-help": `Put the sheet back the way it was at ${whenText(v.saved_at)}. Undo (Ctrl+Z) brings back what you have now.`, onclick: () => restoreVersion(v) }, "Restore"))))
       : h("p", { class: "muted" }, "No saved versions yet. They start with the next save."),
   ].filter(Boolean));
 }
 
-// A version from the file's History: the newest whole, then each older
-// version's changed fields replayed down to the one asked for.
-function fileVersion(version) {
-  const list = FILE_HISTORY?.versions || [];
-  if (!list.length || version > list[0].version || !list.some((x) => x.version === version)) return null;
-  const data = { ...list[0].data };
-  for (const x of list.slice(1)) {
-    if (x.version < version) break;
-    Object.assign(data, x.delta);
-  }
-  return { ...data, id: state.id };
-}
-
 async function restoreVersion(v) {
-  let old;
-  if (OFFLINE) {
-    old = fileVersion(v.version);
-    if (!old) { toast("That version isn't in this file. Run tome sync, or use tome serve for the full History."); return; }
-  } else {
-    const res = await fetch(`/api/characters/${state.id}/versions/${v.version}`);
-    if (!res.ok) { toast(`Couldn't load that version: ${(await res.text()).trim()}`); return; }
-    old = await res.json();
-  }
-  old = normalize(old);
+  const kept = HISTORY.find((x) => x.version === v.version);
+  if (!kept) { toast("That version isn't in this file any more."); return; }
+  const old = normalize({ ...JSON.parse(JSON.stringify(kept.data)), id: state.id });
   old.portrait = state.portrait;
   labelEdit(`Restored the ${whenText(v.saved_at).replace(/^Today /, "")} version${v.label ? ` (${v.label})` : ""}`);
   replaceState(old, true);
@@ -4849,10 +4752,8 @@ function renderSummary() {
 // ---------------------------------------------------------------- search
 
 // Ripgrep-style live search over everything on the sheet (every page,
-// field values, collapsed features, notes) and over the 2024 rules
-// (/api/ref/search; the rules text in the file when standalone).
+// field values, collapsed features, notes) and over the rules text.
 //   fire bolt  every word must match   Fire  smart case   /\dd\d+/  regex
-// The Go side (internal/server/search.go) parses queries the same way.
 
 function parseQuery(q) {
   q = q.trim();
@@ -4960,28 +4861,23 @@ function searchSheet(q) {
   return hits.sort((a, b) => (b.el.matches("h2, h3, summary, .act-row, .class-line") - a.el.matches("h2, h3, summary, .act-row, .class-line")));
 }
 
-// Rules: the server in the browser, the embedded texts when standalone.
-// The kinds the server's search covers (search.go), so both find the same.
-let offlineDocs = null; // the file's rules texts as search documents, built on the first search
+// Rules: the file's rules texts, as search documents built on the first
+// search (and again after the rules data changes).
+let offlineDocs = null, offlineDocsFor = null;
 const SEARCH_KINDS = new Set(["spells", "items", "feats", "species", "backgrounds", "conditions", "skills", "optional_features", "weapon_masteries", "languages"]);
-let rulesAbort = null;
 async function searchRules(query, q) {
-  if (OFFLINE) {
-    const docs = offlineDocs ||= [
+  if (offlineDocsFor !== OFFLINE) {
+    offlineDocsFor = OFFLINE;
+    offlineDocs = [
       ...Object.entries(OFFLINE.refs || {}).filter(([key]) => SEARCH_KINDS.has(key.split("/")[0]))
         .map(([key, row]) => ({ kind: key.split("/")[0], name: row.name, text: row.text || "" })),
       ...(OFFLINE.class_features || []).map((f) => ({ kind: "class_features", name: f.name, text: f.text || "", extra: `${f.class}${f.subclass ? ` (${f.subclass})` : ""} ${f.level}` })),
     ];
-    const hits = docs.filter((d) => queryMatches(q, d.name, d.text))
-      .map((d) => ({ ...d, snippet: snippetOf(q, d.text, 140), score: q.all.filter((re) => re.test(d.name)).length }))
-      .sort((a, b) => b.score - a.score || a.name.length - b.name.length);
-    return { total: hits.length, hits: hits.slice(0, 40), local: true };
   }
-  rulesAbort?.abort();
-  rulesAbort = new AbortController();
-  const res = await fetch(`/api/ref/search?limit=40&q=${encodeURIComponent(query)}`, { signal: rulesAbort.signal });
-  if (!res.ok) throw new Error(await res.text());
-  return res.json();
+  const hits = offlineDocs.filter((d) => queryMatches(q, d.name, d.text))
+    .map((d) => ({ ...d, snippet: snippetOf(q, d.text, 140), score: q.all.filter((re) => re.test(d.name)).length }))
+    .sort((a, b) => b.score - a.score || a.name.length - b.name.length);
+  return { total: hits.length, hits: hits.slice(0, 40), local: true };
 }
 
 const searchUI = { results: [], active: -1, rules: null, timer: 0 };
@@ -5061,7 +4957,7 @@ function onSearchInput() {
       renderSearch(query);
       if (keep > 0 && keep < searchUI.results.length) setSearchActive(keep);
     }
-  }, OFFLINE ? 60 : 110);
+  }, 60);
 }
 
 function closeSearch(clear) {
@@ -5204,29 +5100,22 @@ function normalize(c) {
 
 function init() {
   state = normalize(state);
-  if (OFFLINE) {
-    $("#btn-export").addEventListener("click", (e) => {
-      e.preventDefault();
-      download(`${fileBase()}.json`, "application/json", JSON.stringify(state, null, 2));
-    });
-    $("#btn-export").title = "Download the current character as JSON";
-    for (const id of ["#btn-delete", "#btn-standalone"]) $(id).hidden = true;
-    $(".home").removeAttribute("href");
-    $(".home").title = "Standalone copy";
-    $("#btn-save").dataset.help = window.showSaveFilePicker
-      ? "Save into this file (Ctrl+S). The first time, pick this file (it starts in Documents); after that it saves in place, and autosaves."
-      : "Download an updated copy of this file (Ctrl+S). Chrome, Edge and Brave can save in place instead.";
-    rememberedFile().then((h) => { fileHandle = h; if (h) setSaveTarget(`→ ${h.name}`, `Saves go to ${h.name}. The browser may ask once per visit before writing.`); });
-  } else {
-    $("#btn-export").href = `/c/${state.id}/export.json`;
-    $("#btn-export").title = "Download the last saved version as JSON";
-    $("#btn-standalone").href = `/c/${state.id}/standalone.html`;
-  }
+  BEFORE ||= JSON.parse(JSON.stringify(state));
+  document.title = `${state.name || "Character"} — Tome`;
+  $("#btn-export").addEventListener("click", (e) => {
+    e.preventDefault();
+    download(`${fileBase()}.json`, "application/json", JSON.stringify(state, null, 2));
+  });
+  $("#btn-export").title = "Download the current character as JSON";
+  $("#btn-save").dataset.help = window.showSaveFilePicker
+    ? "Save into this file (Ctrl+S). The first time, pick where it goes; after that it saves in place, and autosaves."
+    : "Download an updated copy of this file (Ctrl+S). Chrome, Edge and Brave can save in place instead.";
+  // The file this character was saved to before, if this browser remembers it.
+  if (!fileHandle) rememberedFile().then((h) => { if (h && !fileHandle) { fileHandle = h; setSaveTarget(`→ ${h.name}`, `Saves go to ${h.name}. The browser may ask once per visit before writing.`); } });
+  else setSaveTarget(`→ ${fileHandle.name}`, `Saves go to ${fileHandle.name}. The browser may ask once per visit before writing.`);
+  $("#btn-rules").addEventListener("click", openRules);
 
-  $("#item-options").replaceChildren(...(REF.items || []).map((i) => h("option", { value: i.name }, i.type_name || "")));
-  $("#feat-options").replaceChildren(
-    ...(REF.feats || []).map((f) => h("option", { value: f.name }, `${f.category || ""} feat`)),
-    ...(REF.optional_features || []).map((f) => h("option", { value: f.name }, f.kind || "")));
+  fillOptions();
 
   $("#btn-save").addEventListener("click", () => save());
   $("#btn-undo").addEventListener("click", undo);
@@ -5235,7 +5124,6 @@ function init() {
   const auto = $("#autosave");
   auto.checked = autosaveWanted();
   auto.addEventListener("change", () => { localStorage.setItem("tome-autosave", auto.checked ? "on" : "off"); if (auto.checked && dirty) scheduleAutosave(); });
-  $("#btn-delete").addEventListener("click", deleteCharacter);
   $("#btn-long-rest").addEventListener("click", () => openRest("long"));
   $("#btn-short-rest").addEventListener("click", () => openRest("short"));
   $("#btn-damage").addEventListener("click", () => changeHP("damage"));
@@ -5326,8 +5214,174 @@ function init() {
   markClean(state.updated_at ? `Saved ${state.updated_at.slice(0, 16)}` : "Saved");
   loadClassFeatures();
   loadOriginTexts();
-  checkConflict();
-  if (REF.empty) toast("No rules data is loaded: run `tome import rules.jsonl`.", 8000);
+  renderAttribution();
+  if (REF.empty) toast("This sheet has no rules data: add some under ⋯ → Rules data.", 8000);
 }
 
-init();
+// The menus that offer rules items, feats and features by name.
+function fillOptions() {
+  $("#item-options").replaceChildren(...(REF.items || []).map((i) => h("option", { value: i.name }, i.type_name || "")));
+  $("#feat-options").replaceChildren(
+    ...(REF.feats || []).map((f) => h("option", { value: f.name }, `${f.category || ""} feat`)),
+    ...(REF.optional_features || []).map((f) => h("option", { value: f.name }, f.kind || "")));
+}
+
+// The footer note for the rules data: each source's title and license, and
+// the attribution its license requires.
+function renderAttribution() {
+  $("#attribution").replaceChildren(...SOURCES.map((s) => h("p", { class: "attribution" },
+    `Rules data: ${s.title} (${s.license}).${s.attribution ? ` ${s.attribution}` : ""}`)));
+}
+
+// ---------------------------------------------------------------- rules data
+// Reading data files the person picks (docs/data-format.md): every problem
+// is shown, and nothing changes unless they all pass.
+
+async function readRulesFiles(files) {
+  const read = await Promise.all([...files].map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
+  return Rules.load(read);
+}
+
+const problemList = (err) => (err instanceof Rules.LoadError
+  ? h("div", { class: "rules-problems", role: "alert" },
+    h("p", {}, h("b", {}, `${err.problems.length} problem${err.problems.length === 1 ? "" : "s"} in the data, so nothing was loaded:`)),
+    h("ul", {}, err.problems.slice(0, 50).map((p) => h("li", {}, p))),
+    err.problems.length > 50 ? h("p", { class: "muted" }, `… and ${err.problems.length - 50} more.`) : null)
+  : h("p", { class: "rules-problems", role: "alert" }, `Couldn't read the files: ${err.message}`));
+
+const sourceList = (sources) => h("ul", { class: "rules-sources" }, sources.map((s) =>
+  h("li", {}, h("b", {}, s.title), s.version ? ` ${s.version}` : "", ` · ${s.license} · ${s.records} records`,
+    s.file ? h("span", { class: "muted" }, ` (${s.file})`) : null)));
+
+function openRules() {
+  $$("dialog[open]").forEach((d) => d.close());
+  const { body, head, show } = simpleDialog("rules-dialog", "Rules data");
+  const out = h("div", {});
+  const input = h("input", { type: "file", id: "rules-files", multiple: "", accept: ".json,.jsonl", "aria-label": "Rules data files" });
+  input.addEventListener("change", async () => {
+    if (!input.files.length) return;
+    let data;
+    try { data = await readRulesFiles(input.files); } catch (err) { out.replaceChildren(problemList(err)); return; }
+    const gone = Rules.missing(data, state);
+    const lost = Object.entries(gone).map(([what, names]) => `${what}: ${names.join(", ")}`);
+    out.replaceChildren(
+      sourceList(data.sources),
+      lost.length ? h("div", { class: "hint warn" }, h("p", {}, "This character has things these files don't define. They stay on the sheet as your own entries, without rules text:"),
+        h("ul", {}, lost.map((l) => h("li", {}, l)))) : null,
+      h("p", {}, h("button", { type: "button", class: "primary small", id: "rules-use", onclick: () => {
+        useRules(data);
+        fillOptions();
+        renderAttribution();
+        labelEdit("Changed the rules data");
+        markDirty();
+        renderAll();
+        loadClassFeatures();
+        loadOriginTexts();
+        $("#rules-dialog").close();
+        toast(`Now using ${data.sources.map((s) => s.title).join(", ")}. Save to keep it in this file.`, 6000);
+      } }, "Use these files")));
+  });
+  body.replaceChildren(head,
+    h("p", { class: "hint" }, "Rules come from data files (.json or .jsonl, in Tome's own format), and this sheet keeps a copy of them. Choose new files to replace them all; the character itself doesn't change."),
+    SOURCES.length ? sourceList(SOURCES.map((s) => ({ ...s, file: "" }))) : h("p", { class: "muted" }, "No rules data yet."),
+    h("p", {}, h("label", { for: "rules-files" }, "Replace with: "), input),
+    out);
+  show();
+}
+
+// ---------------------------------------------------------------- start
+// A blank page (no character in it) is the start screen: make a character
+// from rules data files, or open a sheet file to carry on with it here.
+
+// A new character as a sheet starts it.
+function newCharacter(name) {
+  const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  return normalize({
+    id, name: name.trim() || "New Character", player: "", title: "", alignment: "", deity: "", size: "",
+    species: "", lineage: "", background: "", xp: 0, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10,
+    max_hp: 0, current_hp: 0, temp_hp: 0, speed: 30, ac_bonus: 0, initiative_bonus: 0, inspiration: false,
+    exhaustion: 0, death_successes: 0, death_failures: 0, combat_round: 0, long_rests: 0,
+    cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, personality: "", ideals: "", bonds: "", flaws: "",
+    appearance: "", backstory: "", notes: "", portrait: "", updated_at: "",
+  });
+}
+
+// The three JSON documents of a sheet file.
+function readSheetFile(text) {
+  const doc = new DOMParser().parseFromString(text, "text/html");
+  const get = (id) => { const el = doc.getElementById(id); return el ? JSON.parse(el.textContent || "null") : null; };
+  const character = get("character-data");
+  if (!character || typeof character !== "object") throw new Error("it isn't a Tome character sheet");
+  return { character, rules: get("rules-data"), history: get("history-data") };
+}
+
+function startSheet({ character, rules, history = null, handle = null }) {
+  state = character;
+  useRules(rules);
+  HISTORY = History.fromFile(history);
+  if (handle) { fileHandle = handle; rememberFile(handle); }
+  $("#start").hidden = true;
+  document.body.classList.remove("index");
+  $(".layout").append($("footer.legal"));
+  for (const el of $$(".topbar, .layout")) el.hidden = false;
+  init();
+}
+
+function showStart() {
+  document.body.classList.add("index");
+  for (const el of $$(".topbar, .layout")) el.hidden = true;
+  const start = $("#start");
+  const status = h("div", { id: "start-rules-status" });
+  let chosen = null; // rules data from the files picked, once they pass
+  const files = h("input", { type: "file", id: "start-rules", multiple: "", accept: ".json,.jsonl", "aria-label": "Rules data files" });
+  files.addEventListener("change", async () => {
+    chosen = null;
+    if (!files.files.length) { status.replaceChildren(); return; }
+    try { chosen = await readRulesFiles(files.files); } catch (err) { status.replaceChildren(problemList(err)); return; }
+    status.replaceChildren(sourceList(chosen.sources));
+  });
+  const name = h("input", { id: "start-name", placeholder: "New character name", "aria-label": "New character name" });
+  const create = () => startSheet({ character: newCharacter(name.value), rules: chosen });
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") create(); });
+  const openFile = async (file, handle = null) => {
+    try {
+      const sheet = readSheetFile(await file.text());
+      // A sheet from before rules data was kept in the file: use the files picked here.
+      const rules = sheet.rules || chosen;
+      startSheet({ ...sheet, rules, handle });
+      if (!sheet.rules) toast(chosen ? "This sheet didn't keep its rules data: it now uses the files you picked. Save to keep them in it." : "This sheet didn't keep its rules data. Add some under ⋯ → Rules data.", 8000);
+    } catch (err) { toast(`Couldn't open ${file.name}: ${err.message}`, 8000); }
+  };
+  const picker = h("input", { type: "file", id: "start-open-file", accept: ".html", hidden: "" });
+  picker.addEventListener("change", () => { if (picker.files[0]) openFile(picker.files[0]); });
+  const open = async () => {
+    if (!window.showOpenFilePicker) { picker.click(); return; }
+    try {
+      const [handle] = await window.showOpenFilePicker({ id: "tome", startIn: "documents",
+        types: [{ description: "Tome character sheet", accept: { "text/html": [".html"] } }] });
+      // Saving writes this page, with its character, back into that file.
+      openFile(await handle.getFile(), handle);
+    } catch (err) { if (err.name !== "AbortError") toast(`Couldn't open the file: ${err.message}`, 8000); }
+  };
+  start.replaceChildren(
+    h("h1", {}, "Tome"),
+    h("p", { class: "lede" }, "5E-compatible character sheets"),
+    h("section", { class: "card start-step" },
+      h("h2", {}, "Rules data"),
+      h("p", { class: "hint" }, "Choose the rules data files the character uses: .json or .jsonl in Tome's own format. The sheet keeps a copy, so you only do this once. You can skip it and add rules later."),
+      files, status),
+    h("section", { class: "card start-step" },
+      h("h2", {}, "New character"),
+      h("div", { class: "new-char" }, name, h("button", { type: "button", class: "primary", id: "start-create", onclick: create }, "Create"))),
+    h("section", { class: "card start-step" },
+      h("h2", {}, "Open a sheet"),
+      h("p", { class: "hint" }, "Open a character's file to carry on with it in this version of Tome. Saving writes this version into it."),
+      h("button", { type: "button", id: "start-open", onclick: open }, "Open a sheet file…"), picker),
+    $("footer.legal"));
+  start.hidden = false;
+  renderAttribution();
+  name.focus();
+}
+
+if (state) init();
+else showStart();

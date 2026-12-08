@@ -1,6 +1,6 @@
 """Settings (kept in this browser) and the keyboard shortcuts list."""
 
-from conftest import js, MISSING_TIPS
+from conftest import MISSING_TIPS, js
 
 
 def bg(page):

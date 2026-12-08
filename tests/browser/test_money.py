@@ -1,6 +1,6 @@
 """Buying, selling and loot, the money log, and Ask about money."""
 
-from conftest import js, settled, MISSING_TIPS
+from conftest import MISSING_TIPS, js, settled
 
 
 def coins(page):
@@ -34,7 +34,7 @@ def test_buy(sheet, page, tome):
     assert log[-1]["kind"] == "bought" and log[-1]["text"] == "2 × Rope" and log[-1]["cp"] == -200
     assert "2 × Rope" in page.text_content("#money-log")
     settled(page)
-    assert tome.api("GET", f"/api/characters/{tome.char_id}")["money_log"][-1]["cp"] == -200
+    assert tome.character(page)["money_log"][-1]["cp"] == -200
     page.keyboard.press("Control+z")
     assert coins(page)["gp"] == 83 and js(page, "state.money_log.length") == 0
 
@@ -48,7 +48,8 @@ def test_expense_short_and_heavy(sheet, page):
     page.fill("#trade-dialog [data-k=item]", "Anvil")  # no SRD price: type one
     page.fill("#trade-dialog [data-k=qty]", "3")
     page.fill("#trade-dialog [data-k=price]", "1 gp")
-    js(page, "refItems.set('anvil', {name: 'Anvil', weight: 200})"); page.fill("#trade-dialog [data-k=price]", "1 gp ")
+    js(page, "refItems.set('anvil', {name: 'Anvil', weight: 200})")
+    page.fill("#trade-dialog [data-k=price]", "1 gp ")
     assert "over your 225 lb capacity" in page.inner_text("#trade-dialog")
     page.uncheck("#trade-dialog .trade-check input")  # a service: nothing to carry
     page.fill("#trade-dialog [data-k=item]", "A night at the inn")

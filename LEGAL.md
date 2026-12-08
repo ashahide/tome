@@ -13,11 +13,11 @@ This notice describes the project accurately and in good faith; it is not legal 
 
 ## 1. Rules data
 
-Tome's code has no rules built in: no spells, classes, items or rules text. The user loads rules data with `tome import`, from files in Tome's format ([docs/data-format.md](docs/data-format.md)). Tome downloads nothing.
+Tome's code has no rules built in: no spells, classes, items or rules text. The user chooses rules data files in Tome's format ([docs/data-format.md](docs/data-format.md)) from their own computer. Tome downloads nothing and sends nothing anywhere.
 
 - **The data's license is the data's own.** Whoever makes or provides a data file is responsible for having the right to its contents. Tome makes no claim about any data file.
-- **Attribution travels with the data.** Every data file starts with a `source` record naming its title, its license and any attribution that license requires. Tome stores it and shows it in the footer of every page and every sheet file it compiles from that data.
-- **Sharing sheet files.** A compiled sheet file contains the rules data it uses. If you share one, the data's license applies to it: leave its attribution in place.
+- **Attribution travels with the data.** Every data file starts with a `source` record naming its title, its license and any attribution that license requires. A sheet keeps it with the data and shows it in its footer.
+- **Sharing sheet files.** A sheet file contains the rules data it uses. If you share one, the data's license applies to it: leave its attribution in place.
 - **Your own content.** Text you type into a sheet (notes, journal entries, homebrew) is your own. If you copy rules text from a book you own into a sheet, keep that sheet for your own use.
 
 ## 2. Test data (SRD 5.2.1)

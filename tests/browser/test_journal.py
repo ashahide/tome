@@ -1,6 +1,6 @@
 """The session journal: entries, XP, linked loot, search, Ask and Markdown."""
 
-from conftest import js, settled, MISSING_TIPS
+from conftest import MISSING_TIPS, js, settled
 
 
 def new_session(page, title, text="", xp=None):
@@ -35,7 +35,7 @@ def test_entries_xp_and_loot(sheet, page, tome):
     assert js(page, "state.money_log.at(-1).journal") == js(page, "state.journal[1].id")
     assert "+12 gp" in page.locator("#journal .journal-entry").first.inner_text()
     settled(page)
-    saved = tome.api("GET", f"/api/characters/{tome.char_id}")
+    saved = tome.character(page)
     assert [e["title"] for e in saved["journal"]] == ["The road north", "Goblin camp"] and saved["journal"][1]["xp"] == 250
     assert saved["money_log"][-1]["journal"] == saved["journal"][1]["id"]
     js(page, "showPage('inventory')")

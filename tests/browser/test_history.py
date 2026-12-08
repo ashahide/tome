@@ -60,9 +60,9 @@ def test_labelled_steps_and_restore(sheet, page, tome):
     page.locator("#history-dialog .history-row:has(b:text-is('Long rest')) button:text-is('Restore')").click()
     page.wait_for_function("state.current_hp === 31")
     settled(page)
-    versions = tome.api("GET", f"/api/characters/{tome.char_id}/versions")
+    versions = tome.versions(page)
     assert versions[0]["label"].startswith("Restored the ")
-    assert tome.character()["current_hp"] == 31
+    assert tome.character(page)["current_hp"] == 31
 
     page.keyboard.press("Control+z")  # a restore is undoable too
     assert js(page, "state.current_hp") == 11

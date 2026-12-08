@@ -1,57 +1,27 @@
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
+# The build: node scripts/build.js
+/dist/
 
-# Test binary, built with `go test -c`
-*.test
+# Your own rules data files (see docs/data-format.md); never committed
+/rules/
+# Your character sheets, if you keep them here
+/sheets/
 
-# Code coverage profiles and other test artifacts
-*.out
-coverage.html
-coverage.txt
-coverage.xml
-*.coverprofile
-profile.cov
-
-# Dependency directories (remove the comment below to include it)
-# vendor/
-
-# Go workspace file
-go.work
-go.work.sum
-
-# env file
-.env
-
-# Editor/IDE
-# .idea/
-# .vscode/
-
-# tome
+# Left from the Go version of Tome (database, its backups and exports, the
+# binary), kept out of git if they're still around
 /tome
 *.duckdb
 *.duckdb.wal
-# Copies made by `tome serve` and `tome import` (-backups)
 /backups/
-# Local caches (never committed)
-/.cache/
-# Your own rules data files (see docs/data-format.md); never committed
-/rules/
-
-# Character source documents (PDF sheets)
-*.pdf
-# Standalone sheets written by `tome html` (they embed the loaded rules data)
 /exports/
-# Character portraits and other images dropped in the root (stored in the database)
+/.cache/
+
+# Character source documents and images dropped in the root
+*.pdf
 /*.jpg
 /*.jpeg
 /*.png
 /*.webp
+
 # Python bytecode (browser tests)
 __pycache__/
+.env
