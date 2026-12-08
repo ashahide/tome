@@ -7,8 +7,9 @@ filled in. Saving goes to a stand-in for the browser's file picker that
 keeps what was written in the page (window.__saves), so tests can read a save
 back or open it as a file. Run them with `make test-browser`.
 
-Set $TOME_CHROMIUM to use a particular Chromium; otherwise /usr/bin/chromium
-if it exists, else Playwright's own (`playwright install chromium`).
+Set $TOME_CHROMIUM to use a particular Chromium, or to "playwright" for
+Playwright's own (`playwright install chromium`, as CI does); otherwise
+/usr/bin/chromium if it exists, else Playwright's own.
 """
 
 import json
@@ -120,6 +121,8 @@ def tome(blank, rules_data, tmp_path):
 @pytest.fixture(scope="session")
 def browser():
     exe = os.environ.get("TOME_CHROMIUM") or ("/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None)
+    if exe == "playwright":
+        exe = None
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=exe, args=["--no-sandbox"])
         yield b

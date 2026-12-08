@@ -30,7 +30,7 @@ const rules = {
 };
 
 module.exports = [
-  { ignores: ["dist/", "node_modules/", ".cache/", "rules/", "backups/", "exports/"] },
+  { ignores: ["dist/", "build/", "node_modules/", ".cache/", "rules/", "backups/", "exports/"] },
   { files: ["web/static/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "script" }, rules },
   { files: ["scripts/*.js", "tests/js/*.js", "eslint.config.js"], languageOptions: { ecmaVersion: "latest", sourceType: "commonjs" }, rules },
 ];

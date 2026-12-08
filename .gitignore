@@ -1,5 +1,6 @@
 # The build: node scripts/build.js
 /dist/
+/build/
 
 # Your own rules data files (see docs/data-format.md); never committed
 /rules/

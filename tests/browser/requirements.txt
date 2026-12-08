@@ -1,0 +1,4 @@
+# The browser tests' Python packages, pinned (Dependabot keeps them current).
+# make test-browser installs them with uv.
+pytest==9.2.0
+playwright==1.65.3

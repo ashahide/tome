@@ -1,0 +1,20 @@
+# Keeps the pinned GitHub Actions and the browser tests' Python packages
+# current, with pull requests into develop.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /tests/browser
+    target-branch: develop
+    schedule:
+      interval: weekly
+    groups:
+      test-packages:
+        patterns: ["*"]

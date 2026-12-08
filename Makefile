@@ -17,7 +17,7 @@ test-js:
 	node --test tests/js/*.test.js
 
 test-browser:
-	uv run -q --with pytest --with playwright pytest tests/browser -q $(ARGS)
+	uv run -q --no-project --with-requirements tests/browser/requirements.txt pytest tests/browser -q $(ARGS)
 
 test: test-js test-browser
 
