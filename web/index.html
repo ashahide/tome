@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tome — Characters</title>
+<link rel="icon" href="data:,">
+<script>try { const s = localStorage.getItem("tome-scheme"); if (s) document.documentElement.dataset.scheme = s; } catch {}</script>
+<link rel="stylesheet" href="/static/sheet.css">
+</head>
+<body class="index">
+<main class="picker">
+  <h1>Tome</h1>
+  <p class="lede">5E-compatible character sheets</p>
+  <!--WARNING-->
+  <form class="new-char card" method="post" action="/characters">
+    <input name="name" placeholder="New character name" aria-label="New character name" required>
+    <button class="primary" type="submit">Create</button>
+  </form>
+  <ul class="char-list">
+    <!--CHARACTERS-->
+  </ul>
+  <!--DELETED-->
+  <!--LIBRARY-->
+</main>
+<footer class="legal"><p><b>Tome is a free, non-commercial, independent fan tool for personal use at the gaming table.</b> It is 5E compatible. It is not affiliated with, endorsed, sponsored or approved by Wizards of the Coast LLC, and it is not sold, advertised or monetized in any way. Tome itself contains no rules content: the rules shown here come from data files loaded into it, under their own terms (below). Text you type into a sheet is your own. It is a personal project: any views in it are the author's own and do not represent any employer or other affiliation.</p><!--ATTRIBUTION--></footer>
+</body>
+</html>

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>{{TITLE}} — Tome</title>
+<link rel="icon" href="data:,">
+<script>try { const s = localStorage.getItem("tome-scheme"); if (s) document.documentElement.dataset.scheme = s; } catch {}</script>
+<link rel="stylesheet" href="/static/sheet.css">
+</head>
+<body>
+
+<!-- The character document and the reference summary are embedded here by
+     the server. The page edits the character in memory and PUTs it back to
+     /api/characters/{id} on Save.
+
+     Any element with data-help shows that text in a popup; derived values
+     get a calculation breakdown from sheet.js. -->
+<script id="character-data" type="application/json">/*CHARACTER*/null</script>
+<script id="reference-data" type="application/json">/*REFERENCE*/null</script>
+
+<div class="topbar">
+<header class="toolbar">
+  <a class="home" href="/" data-help="Back to the list of all characters.">Tome</a>
+  <span class="save-state" id="save-state" data-help="Whether your edits are saved. With Autosave on, they save a moment after each change; otherwise press Save (or Ctrl+S). Leaving with unsaved changes asks first.">Saved</span>
+  <span class="save-target" id="save-target" hidden></span>
+  <div class="search" role="search">
+    <input type="search" id="search" placeholder="Search sheet &amp; rules" autocomplete="off" spellcheck="false"
+      role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" aria-label="Search the sheet and the rules" data-help="Search your sheet and the rules (press / from anywhere). Enter jumps to the result; /pattern/ searches with a regular expression.">
+    <kbd class="search-key" aria-hidden="true">/</kbd>
+    <div class="search-panel" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+  </div>
+  <div class="toolbar-actions">
+    <span class="undo-group">
+      <button type="button" id="btn-undo" class="icon" aria-label="Undo" disabled>↶</button>
+      <button type="button" id="btn-redo" class="icon" aria-label="Redo" disabled>↷</button>
+    </span>
+    <button type="button" id="btn-more" class="more-toggle" aria-expanded="false" aria-controls="toolbar-more" data-help="More: history, rests, files, settings and autosave.">⋯</button>
+    <div class="toolbar-more" id="toolbar-more">
+      <button type="button" id="btn-history" data-help="Saved versions of this character: what changed and when, with Restore.">History</button>
+      <button type="button" id="btn-short-rest" data-help="Short rest (1 hour): see what comes back and spend Hit Dice to heal, then finish it. Restores short-rest uses and Warlock pact slots.">Short rest</button>
+      <button type="button" id="btn-long-rest" data-help="Long rest (8 hours, 2024 rules): see what comes back first: all HP and Hit Dice, spell slots and resources, and one level of Exhaustion removed.">Long rest</button>
+      <a class="button" id="btn-export" href="#" download data-help="Download the character as a JSON file: a backup, or something to import elsewhere.">Export JSON</a>
+      <a class="button" id="btn-standalone" href="#" download data-help="Download one self-contained HTML file (last saved version) with the whole 2024 rules reference. Works without the server: search, Ask and adding spells, items or feats all work from the file. The library folder already keeps an up-to-date copy.">Standalone HTML</a>
+      <button type="button" id="btn-delete" class="danger-quiet" data-help="Move this character to Recently deleted on the character list. Asks first; you can restore it for 30 days.">Delete</button>
+      <button type="button" id="btn-settings" data-help="Settings for this browser: autosave, colours, odds bars, and the keyboard shortcuts.">Settings</button>
+      <label class="autosave" data-help="Save automatically a moment after each change. The setting is remembered in this browser."><input type="checkbox" id="autosave"> Autosave</label>
+    </div>
+    <button type="button" id="btn-save" class="primary" data-help="Write the character to the database and its file in the library folder (Ctrl+S).">Save</button>
+  </div>
+</header>
+
+<!-- Always-visible summary: the numbers you look at every turn. -->
+<section class="summary" id="summary" aria-label="Summary"></section>
+</div>
+
+<div class="layout">
+  <nav class="pages" role="tablist" aria-label="Sheet pages">
+    <button type="button" role="tab" data-page="character" data-help="Name, species, background, alignment, experience and classes.">Character</button>
+    <button type="button" role="tab" data-page="abilities" data-help="Ability scores and modifiers, where they came from, proficiency bonus and Heroic Inspiration.">Abilities</button>
+    <button type="button" role="tab" data-page="skills" data-help="Every roll the DM asks for: saving throws, the 18 skills, plain ability and tool checks, and passive scores.">Skills &amp; saves</button>
+    <button type="button" role="tab" data-page="combat" data-help="Everything for a fight on one page: your turn (attacks, actions, bonus actions, reactions, effects) beside HP, AC, saves, spell slots and uses.">Combat</button>
+    <button type="button" role="tab" data-page="rolls" data-help="Rolls outside your turn's actions: death saves, concentration, initiative, Hit Dice, jumping and spells with long casting times.">Other rolls</button>
+    <button type="button" role="tab" data-page="resources" data-help="Limited-use features and how they recharge.">Resources</button>
+    <button type="button" role="tab" data-page="features" data-help="Class, subclass, species and background features, plus feats.">Features</button>
+    <button type="button" role="tab" data-page="proficiencies" data-help="Armor, weapons, weapon masteries, tools and languages.">Proficiencies</button>
+    <button type="button" role="tab" data-page="spells" data-help="Spellcasting ability, save DC, slots, and your spells." id="nav-spells">Spells</button>
+    <button type="button" role="tab" data-page="inventory" data-help="Coins, equipment and carrying weight.">Inventory</button>
+    <button type="button" role="tab" data-page="story" data-help="Personality, ideals, bonds, flaws, appearance and backstory.">Story</button>
+    <button type="button" role="tab" data-page="notes" data-help="Free-form notes.">Notes</button>
+  </nav>
+
+  <main class="sheet">
+
+    <!-- ============================================================ Character -->
+    <section class="page" id="page-character" hidden>
+      <div class="card hero">
+        <div class="portrait" id="portrait"></div>
+        <div class="hero-main">
+          <input class="char-name" data-field="name" placeholder="Character name" aria-label="Character name" data-help="Your character's name.">
+          <div class="class-line" id="class-line"></div>
+          <div class="hero-meta" id="hero-meta"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2 data-help="Where your character comes from: species, background and outlook.">Origin</h2>
+        <div class="field-grid">
+          <label><span data-help="2024 species set your size, speed and special traits. They no longer give ability score increases; your background does.">Species</span>
+            <select data-field="species" id="species-select"></select></label>
+          <label><span data-help="Some species choose a lineage, legacy or ancestry (Elf lineage, Tiefling legacy, Goliath ancestry, Dragonborn color). Its traits appear on the Features page.">Lineage</span>
+            <select data-field="lineage" id="lineage-select"></select></label>
+          <label><span data-help="Small or Medium. Some species let you choose.">Size</span>
+            <select data-field="size" id="size-select"></select></label>
+          <label><span data-help="2024 backgrounds give +2/+1 or +1/+1/+1 to three listed abilities, two skills, a tool and an Origin feat.">Background</span>
+            <select data-field="background" id="background-select"></select></label>
+          <label><span data-help="Your character's moral and ethical outlook. Roleplaying only.">Alignment</span>
+            <select data-field="alignment" id="alignment-select"></select></label>
+          <label><span data-help="The god, pantheon or ideal your character serves, if any. Roleplaying only; Clerics and Paladins often name one.">Deity</span>
+            <input data-field="deity" placeholder="—"></label>
+          <label><span data-help="An epithet, rank or office your character holds (for example, an order's title). Roleplaying only.">Title</span>
+            <input data-field="title" placeholder="—"></label>
+          <label><span data-help="Experience points. The line under the name shows the XP needed for the next level.">Experience</span>
+            <input type="number" min="0" data-field="xp" data-type="int"></label>
+          <label><span data-help="The name of the person who plays this character.">Player</span><input data-field="player"></label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2 data-help="Your class levels. Each class gives features, Hit Dice and possibly spellcasting.">Classes</h2><button type="button" class="small" id="btn-add-class" data-help="Add another class to multiclass. Multiclassing in a class normally needs 13 in its main ability, and in your current classes too.">+ Class</button></div>
+        <p class="hint">Your first class sets saving throws and proficiencies. Add a second class to multiclass.</p>
+        <div id="class-list"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ Abilities -->
+    <section class="page" id="page-abilities" hidden>
+      <div class="card">
+        <h2 data-help="The six abilities. Each score gives a modifier, which is what you add to rolls.">Ability scores</h2>
+        <p class="hint">Enter final scores, including your background's increases. Hover a modifier to see how it is worked out; record where each score came from in the card below.</p>
+        <div class="abilities" id="abilities"></div>
+        <div class="pill-row">
+          <div class="pill"><span class="pill-value" id="prof-bonus">+2</span><span class="pill-label" data-help="Added to everything you're proficient in. It depends only on your character level.">Proficiency bonus</span></div>
+          <label class="pill toggle"><input type="checkbox" data-field="inspiration" data-type="bool">
+            <span class="pill-label" data-help="Heroic Inspiration: spend it to reroll any die immediately after rolling it; you must use the new roll. You can only have one at a time.">Heroic Inspiration</span></label>
+        </div>
+      </div>
+      <div class="card">
+        <h2 data-help="Base scores (standard array, point buy or rolls) plus your background's increases and any feats. Checked against the 2024 character creation rules.">Score origins</h2>
+        <div id="origins"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ Skills -->
+    <section class="page" id="page-skills" hidden>
+      <div class="card">
+        <h2 data-help="Rolls to resist spells, traps and poisons: d20 + ability modifier + proficiency bonus if proficient.">Saving throws <span class="hint">click the dot to toggle proficiency</span></h2>
+        <ul class="check-list two-col" id="saves"></ul>
+      </div>
+      <div class="card">
+        <h2 data-help="Ability checks for specific tasks: d20 + ability modifier + proficiency bonus (doubled with expertise).">Skills <span class="hint">click the dot: proficient → expertise → none</span></h2>
+        <ul class="check-list two-col" id="skills"></ul>
+      </div>
+      <div class="card">
+        <h2 data-help="10 + a skill modifier: the result the DM uses when you aren't actively rolling.">Passive scores</h2>
+        <div class="passives" id="passives"></div>
+      </div>
+      <div class="card" id="plain-checks"></div>
+    </section>
+
+    <!-- ============================================================ Actions -->
+    <!-- ============================================================ Combat
+         Everything for a fight on one page: your turn in the main column,
+         vitals, slots and uses in the side column (sticky on wide screens). -->
+    <section class="page" id="page-combat" hidden>
+      <div class="combat-layout">
+        <div class="combat-main" id="actions"></div>
+        <aside class="combat-side" aria-label="Vitals">
+          <div class="card vitals">
+            <h2 data-help="How much damage you can take. At 0 you fall unconscious and start making death saves.">Hit points</h2>
+            <div class="hp-row">
+              <label class="hp-box">
+                <span class="stat-label" data-help="Your hit points right now. Use Damage and Heal below; damage takes temporary HP first.">Current HP</span>
+                <input type="number" class="big" data-field="current_hp" data-type="int">
+              </label>
+              <span class="hp-slash" data-help="Current hit points out of your maximum.">/</span>
+              <label class="hp-box">
+                <span class="stat-label" id="max-hp-label">Max HP</span>
+                <input type="number" class="big" data-field="max_hp" data-type="int" min="0" data-help="Your hit point maximum. Hover the Max HP label for the expected value with fixed hit points.">
+              </label>
+              <label class="hp-box">
+                <span class="stat-label" data-help="Temporary HP absorb damage first and don't stack: keep the higher amount. They are lost on a long rest.">Temp HP</span>
+                <input type="number" class="big" data-field="temp_hp" data-type="int" min="0">
+              </label>
+            </div>
+            <div class="hp-bar" data-help="Current HP as a share of your maximum: green above half, amber above a quarter, red below."><div id="hp-fill"></div></div>
+            <div class="hp-quick">
+              <input type="number" id="hp-amount" min="0" placeholder="Amount" aria-label="HP amount" data-help="Type an amount, then press Damage or Heal. Enter takes damage; Shift+Enter heals.">
+              <button type="button" id="btn-damage" class="small" data-help="Subtract the amount: temporary HP first, then current HP (never below 0).">Damage</button>
+              <button type="button" id="btn-heal" class="small" data-help="Add the amount to current HP, up to your maximum. Healing from 0 HP resets your death saves.">Heal</button>
+            </div>
+            <div class="conc-check" id="conc-check" role="alert" hidden></div>
+            <div class="vitals-row">
+              <div class="vitals-death">
+                <h2 data-help="At 0 HP, roll a d20 at the start of each turn: 10+ is a success, 9 or lower a failure (a 1 counts twice; a 20 brings you back with 1 HP). Three successes: stable. Three failures: you die.">Death saves</h2>
+                <div class="death-saves">
+                  <div><span data-help="Rolls of 10 or higher. Three successes: you become stable at 0 HP.">Successes</span><span class="pips" id="death-successes"></span></div>
+                  <div><span data-help="Rolls of 9 or lower (a natural 1 counts as two). Taking damage at 0 HP is also a failure, two on a critical hit. Three failures: you die.">Failures</span><span class="pips fail" id="death-failures"></span></div>
+                </div>
+              </div>
+              <label class="inline-field"><span data-help="2024 Exhaustion: each level gives −2 to every d20 test and −5 ft speed; level 6 is death. A long rest removes one level. The sheet applies the penalties for you.">Exhaustion</span>
+                <select data-field="exhaustion" data-type="int" id="exhaustion-select"></select>
+              </label>
+            </div>
+          </div>
+          <div class="card">
+            <div class="combat-stats">
+              <div class="stat shield" id="ac-box">
+                <span class="stat-value" id="ac">10</span><span class="stat-label" data-help="How hard you are to hit. An attack hits if its roll equals or beats your AC.">Armor class</span>
+                <label class="stat-adjust"><span data-help="Add bonuses the sheet can't see: magic armor or rings, the Defense fighting style (+1 while wearing armor), cover, Shield of Faith…">bonus</span>
+                  <input type="number" data-field="ac_bonus" data-type="int"></label>
+              </div>
+              <div class="stat">
+                <span class="stat-value" id="initiative">+0</span><span class="stat-label" data-help="Your bonus to the d20 roll that sets turn order at the start of combat.">Initiative</span>
+                <label class="stat-adjust"><span data-help="Add bonuses the sheet can't see, such as the Alert feat (+ proficiency bonus).">bonus</span>
+                  <input type="number" data-field="initiative_bonus" data-type="int"></label>
+              </div>
+              <div class="stat">
+                <span class="stat-value" id="speed-effective">30</span><span class="stat-label" data-help="How far you can move on your turn, after armor and Exhaustion.">Speed (ft)</span>
+                <label class="stat-adjust"><span data-help="Your base walking speed, set by your species. Heavy armor and Exhaustion reductions are applied on top.">base</span>
+                  <input type="number" data-field="speed" data-type="int" min="0" step="5"></label>
+              </div>
+            </div>
+            <div id="armor-warnings"></div>
+          </div>
+          <div class="card" id="combat-status"></div>
+          <div class="card" id="slot-card"></div>
+          <div class="card" id="rest-card"></div>
+          <div class="card">
+            <h2 data-help="Limited-use features (Channel Divinity, Lay on Hands, free casts...). Click a circle to mark one spent; rests restore them. Edit them on the Resources page.">Limited uses</h2>
+            <div id="quick-uses"></div>
+          </div>
+          <div class="card">
+            <h2 data-help="What you can perceive and what you shrug off, read from your species, lineage and features.">Senses &amp; defenses</h2>
+            <div id="defenses"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================================================ Other rolls -->
+    <section class="page" id="page-rolls" hidden>
+      <div id="rolls"></div>
+      <div class="card">
+        <h2 data-help="One Hit Die per class level, of that class's size. During a short rest, spend any number: roll each and add your Constitution modifier to heal. A long rest restores all of them.">Hit dice</h2>
+        <div id="hit-dice"></div>
+        <p class="hint">Spend Hit Dice during a short rest: each heals the roll plus your Constitution modifier.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ Resources -->
+    <section class="page" id="page-resources" hidden>
+      <div class="card">
+        <div class="section-head"><h2 data-help="Limited uses that recharge on a rest. Click the circles to spend uses.">Resources</h2><button type="button" class="small" id="btn-add-resource" data-help="Track a new limited-use feature, such as Rage or Bardic Inspiration.">+ Resource</button></div>
+        <p class="hint">Limited uses such as Lay on Hands, Channel Divinity, Rage, Ki or Bardic Inspiration. The rest buttons refill them by the rule you pick.</p>
+        <div id="resources"></div>
+      </div>
+      <div class="card" id="use-checks"></div>
+    </section>
+
+    <!-- ============================================================ Features -->
+    <section class="page" id="page-features" hidden>
+      <div class="card">
+        <h2 data-help="Features you get automatically from your class, subclass, species and background, up to your current level.">Class, species &amp; background features</h2>
+        <p class="hint">Listed automatically up to your level. Click one to read it.</p>
+        <div id="features-auto"></div>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2 data-help="Feats (origin, general, fighting style) and anything else you want to track, with editable text.">Feats &amp; custom features</h2>
+          <span>
+            <input list="feat-options" id="feat-add" placeholder="Add a feat or feature…" aria-label="Add feature" data-help="Type a feat or class option; ones in the rules autocomplete and bring their text. Anything else is added as a custom feature.">
+            <button type="button" class="small" id="btn-add-feature" data-help="Add the feat or feature typed in the box.">Add</button>
+          </span>
+        </div>
+        <div id="features-custom"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ Proficiencies -->
+    <section class="page" id="page-proficiencies" hidden>
+      <div class="card">
+        <h2 data-help="What you're trained in. These decide armor penalties, attack bonuses and which checks get your proficiency bonus.">Proficiencies, masteries &amp; languages</h2>
+        <p class="hint">Type and press Enter to add. Weapon and armor entries decide attack bonuses and armor penalties.</p>
+        <div id="proficiencies"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ Spells -->
+    <section class="page" id="page-spells" hidden>
+      <div class="card">
+        <h2 data-help="Your casting classes, with the ability, save DC, attack bonus and how many spells you can prepare.">Spellcasting</h2>
+        <div id="spellcasting"></div>
+      </div>
+      <div class="card">
+        <h2 data-help="Casting a 1st-level or higher spell uses a slot of that level or higher. Slots come back on a long rest.">Spell slots</h2>
+        <div id="slots"></div>
+      </div>
+      <div class="card">
+        <h2 data-help="Your spells by level. Only cantrips and prepared spells can be cast; always-prepared ones don't count against your limit.">Spells <span class="hint">dot: not prepared → prepared → always prepared</span></h2>
+        <div id="spell-list"></div>
+        <div class="add-row">
+          <select id="spell-add-class" aria-label="Spell class" data-help="Which class the new spell belongs to; it decides the casting ability and filters the suggestions. Choose Other source for spells from feats or species."></select>
+          <input list="spell-options" id="spell-add" placeholder="Add a spell…" aria-label="Add spell" data-help="Type a spell name; suggestions come from the chosen class's spell list.">
+          <button type="button" class="small" id="btn-add-spell" data-help="Add the spell typed in the box.">Add</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ Inventory -->
+    <section class="page" id="page-inventory" hidden>
+      <div class="card">
+        <h2 data-help="Your money. Every 50 coins weigh 1 lb.">Coins</h2>
+        <div class="currency" id="currency"></div>
+        <div class="trade-buttons">
+          <button type="button" class="small" id="btn-buy" data-help="Buy an item or pay for a service: the price comes out of your coins, with change made for you.">Buy…</button>
+          <button type="button" class="small" id="btn-sell" data-help="Sell something you carry, at half price by default.">Sell…</button>
+          <button type="button" class="small" id="btn-loot" data-help="Add coins and items found, split among the party if you like.">Loot…</button>
+        </div>
+        <div id="money-log"></div>
+      </div>
+      <div class="card">
+        <h2 data-help="Everything you carry. Tick Eq. for armor, shields and weapons in use.">Equipment</h2>
+        <table class="inventory">
+          <thead><tr><th data-help="Equipped armor, shields and weapons count toward AC and attacks.">Eq.</th><th data-help="Item name, with its damage, AC or type from the rules.">Item</th><th data-help="How many you carry; weight is multiplied by this.">Qty</th>
+            <th data-help="Per item, in pounds. Leave blank to use the rules weight (shown faded).">Weight</th><th data-help="Anything worth remembering: engravings, who gave it to you, charges left.">Notes</th><th></th></tr></thead>
+          <tbody id="items"></tbody>
+        </table>
+        <div class="add-row">
+          <input list="item-options" id="item-add" placeholder="Add an item (items in the rules autocomplete)…" aria-label="Add item" data-help="Type an item; items in the rules autocomplete with their weight, damage or AC. Custom items work too.">
+          <button type="button" class="small" id="btn-add-item" data-help="Add the item typed in the box.">Add</button>
+          <span class="carry" id="carry"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ Story -->
+    <section class="page" id="page-story" hidden>
+      <div class="card">
+        <div class="persona-grid">
+          <label><span data-help="Personality traits: two or three habits, quirks or ways of speaking that make the character recognizable at the table.">Personality traits</span><textarea data-field="personality" rows="4"></textarea></label>
+          <label><span data-help="Ideals: the principles the character believes in and would act on.">Ideals</span><textarea data-field="ideals" rows="4"></textarea></label>
+          <label><span data-help="Bonds: the people, places or causes the character is tied to.">Bonds</span><textarea data-field="bonds" rows="4"></textarea></label>
+          <label><span data-help="Flaws: a weakness, vice or fear that others could exploit.">Flaws</span><textarea data-field="flaws" rows="4"></textarea></label>
+        </div>
+      </div>
+      <div class="card">
+        <label class="block-label"><span data-help="What others see: build, face, clothes, gear, distinguishing marks.">Appearance</span><textarea data-field="appearance" rows="4"></textarea></label>
+      </div>
+      <div class="card">
+        <label class="block-label"><span data-help="Where the character comes from and what brought them to adventuring.">Backstory</span><textarea data-field="backstory" rows="12"></textarea></label>
+      </div>
+    </section>
+
+    <!-- ============================================================ Notes -->
+    <section class="page" id="page-notes" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2 data-help="Notes for each session, newest first. XP and loot entered here update the sheet. The top-bar search and Ask search them.">Session journal</h2>
+          <span class="card-tools">
+            <button type="button" class="small" id="btn-new-session" data-help="Start an entry for today's session.">New session</button>
+            <button type="button" class="small" id="btn-journal-md" data-help="Download the whole journal as a Markdown file.">Export Markdown</button>
+          </span>
+        </div>
+        <div id="journal"></div>
+      </div>
+      <div class="card">
+        <label class="block-label"><span data-help="Anything else: session notes, NPCs, quests, DM rulings.">Notes</span><textarea data-field="notes" rows="22"></textarea></label>
+      </div>
+    </section>
+  </main>
+  <footer class="legal"><p><b>Tome is a free, non-commercial, independent fan tool for personal use at the gaming table.</b> It is 5E compatible. It is not affiliated with, endorsed, sponsored or approved by Wizards of the Coast LLC, and it is not sold, advertised or monetized in any way. Tome itself contains no rules content: the rules shown here come from data files loaded into it, under their own terms (below). Text you type into a sheet is your own. It is a personal project: any views in it are the author's own and do not represent any employer or other affiliation.</p><!--ATTRIBUTION--></footer>
+</div>
+
+<aside class="drawer" id="drawer" hidden>
+  <div class="drawer-head">
+    <div><div class="drawer-kind" id="drawer-kind"></div><h2 id="drawer-title"></h2></div>
+    <button type="button" class="icon" id="drawer-close" aria-label="Close">×</button>
+  </div>
+  <div class="drawer-meta" id="drawer-meta"></div>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<datalist id="item-options"></datalist>
+<datalist id="spell-options"></datalist>
+<datalist id="feat-options"></datalist>
+
+<script src="/static/fuzzy.js"></script>
+<script src="/static/sheet.js"></script>
+<script src="/static/whatif.js"></script>
+<script src="/static/ask.js"></script>
+</body>
+</html>

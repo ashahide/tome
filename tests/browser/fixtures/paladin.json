@@ -1,0 +1,344 @@
+{
+ "name": "Test Paladin",
+ "player": "",
+ "species": "Dwarf",
+ "lineage": "",
+ "size": "M",
+ "background": "Acolyte",
+ "alignment": "Lawful Good",
+ "deity": "Saint Velisande",
+ "title": "Envoy of the Dawn",
+ "portrait": "",
+ "xp": 0,
+ "str": 15,
+ "dex": 8,
+ "con": 14,
+ "int": 8,
+ "wis": 14,
+ "cha": 15,
+ "max_hp": 31,
+ "current_hp": 31,
+ "temp_hp": 0,
+ "death_successes": 0,
+ "death_failures": 0,
+ "ac_bonus": 0,
+ "speed": 30,
+ "initiative_bonus": 0,
+ "inspiration": false,
+ "exhaustion": 0,
+ "combat_round": 0,
+ "cp": 0,
+ "sp": 0,
+ "ep": 0,
+ "gp": 83,
+ "pp": 0,
+ "personality": "Patient and plain-spoken.",
+ "ideals": "Duty.",
+ "bonds": "The temple that raised me.",
+ "flaws": "",
+ "appearance": "A stocky dwarf in chain mail.",
+ "backstory": "A priest who took up the hammer.",
+ "notes": "A test character for the browser tests.\n\nPurse: 64 GP after buying supplies.",
+ "classes": [
+  {
+   "class": "Paladin",
+   "subclass": "Devotion",
+   "level": 3
+  }
+ ],
+ "saves": [
+  "cha",
+  "wis"
+ ],
+ "skills": [
+  {
+   "skill": "Athletics",
+   "expertise": false
+  },
+  {
+   "skill": "Insight",
+   "expertise": false
+  },
+  {
+   "skill": "Persuasion",
+   "expertise": false
+  },
+  {
+   "skill": "Religion",
+   "expertise": false
+  }
+ ],
+ "proficiencies": [
+  {
+   "kind": "armor",
+   "name": "Heavy"
+  },
+  {
+   "kind": "armor",
+   "name": "Light"
+  },
+  {
+   "kind": "armor",
+   "name": "Medium"
+  },
+  {
+   "kind": "armor",
+   "name": "Shield"
+  },
+  {
+   "kind": "language",
+   "name": "Celestial"
+  },
+  {
+   "kind": "language",
+   "name": "Common"
+  },
+  {
+   "kind": "language",
+   "name": "Dwarvish"
+  },
+  {
+   "kind": "mastery",
+   "name": "Javelin"
+  },
+  {
+   "kind": "mastery",
+   "name": "Warhammer"
+  },
+  {
+   "kind": "tool",
+   "name": "Calligrapher's Supplies"
+  },
+  {
+   "kind": "weapon",
+   "name": "Martial"
+  },
+  {
+   "kind": "weapon",
+   "name": "Simple"
+  }
+ ],
+ "items": [
+  {
+   "name": "Chain Mail",
+   "quantity": 1,
+   "weight": null,
+   "equipped": true,
+   "attuned": false,
+   "notes": ""
+  },
+  {
+   "name": "Shield",
+   "quantity": 1,
+   "weight": null,
+   "equipped": true,
+   "attuned": false,
+   "notes": ""
+  },
+  {
+   "name": "Warhammer",
+   "quantity": 1,
+   "weight": null,
+   "equipped": true,
+   "attuned": false,
+   "notes": ""
+  },
+  {
+   "name": "Javelin",
+   "quantity": 6,
+   "weight": null,
+   "equipped": true,
+   "attuned": false,
+   "notes": ""
+  },
+  {
+   "name": "Priest's Pack",
+   "quantity": 1,
+   "weight": null,
+   "equipped": false,
+   "attuned": false,
+   "notes": ""
+  },
+  {
+   "name": "Calligrapher's Supplies",
+   "quantity": 1,
+   "weight": null,
+   "equipped": false,
+   "attuned": false,
+   "notes": ""
+  },
+  {
+   "name": "Book",
+   "quantity": 1,
+   "weight": null,
+   "equipped": false,
+   "attuned": false,
+   "notes": ""
+  },
+  {
+   "name": "Parchment",
+   "quantity": 10,
+   "weight": null,
+   "equipped": false,
+   "attuned": false,
+   "notes": ""
+  },
+  {
+   "name": "Robe",
+   "quantity": 1,
+   "weight": null,
+   "equipped": false,
+   "attuned": false,
+   "notes": ""
+  },
+  {
+   "name": "Hood and gloves",
+   "quantity": 1,
+   "weight": 0,
+   "equipped": false,
+   "attuned": false,
+   "notes": ""
+  }
+ ],
+ "spells": [
+  {
+   "name": "Light",
+   "class": "",
+   "prepared": false,
+   "always_prepared": false,
+   "notes": "Magic Initiate (Cleric), CHA"
+  },
+  {
+   "name": "Sacred Flame",
+   "class": "",
+   "prepared": false,
+   "always_prepared": false,
+   "notes": "Magic Initiate (Cleric), CHA"
+  },
+  {
+   "name": "Healing Word",
+   "class": "",
+   "prepared": true,
+   "always_prepared": true,
+   "notes": "Magic Initiate (Cleric), CHA; 1 free cast per long rest"
+  },
+  {
+   "name": "Bless",
+   "class": "Paladin",
+   "prepared": true,
+   "always_prepared": false,
+   "notes": ""
+  },
+  {
+   "name": "Heroism",
+   "class": "Paladin",
+   "prepared": true,
+   "always_prepared": false,
+   "notes": ""
+  },
+  {
+   "name": "Divine Favor",
+   "class": "Paladin",
+   "prepared": true,
+   "always_prepared": false,
+   "notes": ""
+  },
+  {
+   "name": "Command",
+   "class": "Paladin",
+   "prepared": true,
+   "always_prepared": false,
+   "notes": ""
+  },
+  {
+   "name": "Protection from Evil and Good",
+   "class": "Paladin",
+   "prepared": true,
+   "always_prepared": true,
+   "notes": "Oath spell; material consumed"
+  },
+  {
+   "name": "Shield of Faith",
+   "class": "Paladin",
+   "prepared": true,
+   "always_prepared": true,
+   "notes": "Oath spell"
+  },
+  {
+   "name": "Divine Smite",
+   "class": "Paladin",
+   "prepared": true,
+   "always_prepared": true,
+   "notes": "Paladin's Smite; 1 free cast per long rest"
+  }
+ ],
+ "spell_slots": {},
+ "hit_dice_used": {},
+ "resources": [
+  {
+   "name": "Lay on Hands (HP pool)",
+   "max": 15,
+   "used": 0,
+   "reset": "long"
+  },
+  {
+   "name": "Channel Divinity",
+   "max": 2,
+   "used": 0,
+   "reset": "short-one"
+  },
+  {
+   "name": "Stonecunning",
+   "max": 2,
+   "used": 0,
+   "reset": "long"
+  },
+  {
+   "name": "Free Divine Smite",
+   "max": 1,
+   "used": 0,
+   "reset": "long"
+  },
+  {
+   "name": "Free Healing Word",
+   "max": 1,
+   "used": 0,
+   "reset": "long"
+  }
+ ],
+ "features": [
+  {
+   "name": "Magic Initiate (Cleric)",
+   "source": "background",
+   "text": ""
+  }
+ ],
+ "ability_origins": {
+  "cha": {
+   "base": 14,
+   "background": 1
+  },
+  "con": {
+   "base": 14,
+   "background": 0
+  },
+  "dex": {
+   "base": 8,
+   "background": 0
+  },
+  "int": {
+   "base": 8,
+   "background": 0
+  },
+  "str": {
+   "base": 15,
+   "background": 0
+  },
+  "wis": {
+   "base": 12,
+   "background": 2
+  }
+ },
+ "effects": [],
+ "casts": []
+}
