@@ -18,7 +18,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const Rules = require("../web/static/rules.js");
 
-const { KINDS, T, ABILITIES, FEAT_CATEGORY, DICE, DAMAGE, INVISIBLE, NAMELESS, suggest, squash, abilityFor } = Rules.spec;
+const { KINDS, T, ABILITIES, DICE, DAMAGE, INVISIBLE, NAMELESS, suggest, squash, abilityFor } = Rules.spec;
 const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 const quote = (s) => JSON.stringify(String(s));
 const isJSON = (name) => name.toLowerCase().endsWith(".json");
@@ -40,7 +40,7 @@ const fileText = (name, records) => (isJSON(name)
 function cleanText(s) {
   return s.replace(/\r\n?/g, "\n").replace(/\t/g, " ")
     .split("").filter((c) => c === "\n" || !INVISIBLE.test(c)).join("")
-    .replace(/[  ]+\n/g, "\n").trim();
+    .replace(/[ \u00a0]+\n/g, "\n").trim();
 }
 
 // The value a field most likely meant, if it can be told for sure.
