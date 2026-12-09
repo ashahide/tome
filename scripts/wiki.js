@@ -137,7 +137,7 @@ const titleOf = (name) => {
   const split = SPLITS.find((s) => s.page === name);
   if (split) return split.title || "Overview";
   if (name === "Home") return "Home";
-  return (pages.get(name).text.match(/^# +(.+)$/m) || [, name])[1].replace(/`/g, "");
+  return (pages.get(name).text.match(/^# +(.+)$/m)?.[1] ?? name).replace(/`/g, "");
 };
 const listed = NAV.flatMap(([, names]) => names);
 for (const name of listed) if (!pages.has(name)) problems.push(`sidebar: no page ${name}`);
