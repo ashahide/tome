@@ -1,0 +1,1638 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ashahide/tome/raw/main/docs/data-format.schema.json",
+  "title": "Tome rules data (format 2)",
+  "description": "A .json file of Tome rules data: an array of records. Made by scripts/lint-data.js --schema from web/static/rules.js.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "kind"
+    ],
+    "properties": {
+      "kind": {
+        "enum": [
+          "source",
+          "class",
+          "class_level",
+          "subclass",
+          "class_feature",
+          "species",
+          "species_variant",
+          "background",
+          "feat",
+          "optional_feature",
+          "spell",
+          "item",
+          "weapon_mastery",
+          "skill",
+          "condition",
+          "language"
+        ]
+      }
+    },
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "source"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/source"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "class"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/class"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "class_level"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/class_level"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "subclass"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/subclass"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "class_feature"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/class_feature"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "species"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/species"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "species_variant"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/species_variant"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "background"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/background"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "feat"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/feat"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "optional_feature"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/optional_feature"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "spell"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/spell"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "item"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/item"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "weapon_mastery"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/weapon_mastery"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "skill"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/skill"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "condition"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/condition"
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "language"
+            }
+          }
+        },
+        "then": {
+          "$ref": "#/$defs/language"
+        }
+      }
+    ]
+  },
+  "$defs": {
+    "source": {
+      "description": "A source record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "title",
+        "license"
+      ],
+      "properties": {
+        "kind": {
+          "const": "source"
+        },
+        "title": {
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license": {
+          "type": "string"
+        },
+        "attribution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "class": {
+      "description": "A class record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "hit_die"
+      ],
+      "properties": {
+        "kind": {
+          "const": "class"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hit_die": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 20
+        },
+        "saves": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "str",
+                  "dex",
+                  "con",
+                  "int",
+                  "wis",
+                  "cha"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spellcasting_ability": {
+          "anyOf": [
+            {
+              "enum": [
+                "str",
+                "dex",
+                "con",
+                "int",
+                "wis",
+                "cha"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "caster_progression": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "pact"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subclass_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "armor_training": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "light",
+                  "medium",
+                  "heavy",
+                  "shield"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weapon_proficiencies": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tool_proficiencies": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skill_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 18
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skill_options": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "class_level": {
+      "description": "A class_level record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "class",
+        "level"
+      ],
+      "properties": {
+        "kind": {
+          "const": "class_level"
+        },
+        "class": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "cantrips": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prepared_spells": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slots_1": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slots_2": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slots_3": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slots_4": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slots_5": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slots_6": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slots_7": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slots_8": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slots_9": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weapon_masteries": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "feat": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "origin",
+                "general",
+                "fighting_style",
+                "epic_boon"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "subclass": {
+      "description": "A subclass record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "class"
+      ],
+      "properties": {
+        "kind": {
+          "const": "subclass"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "class": {
+          "type": "string"
+        },
+        "short_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "caster_progression": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "pact"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spellcasting_ability": {
+          "anyOf": [
+            {
+              "enum": [
+                "str",
+                "dex",
+                "con",
+                "int",
+                "wis",
+                "cha"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "class_feature": {
+      "description": "A class_feature record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "class",
+        "level"
+      ],
+      "properties": {
+        "kind": {
+          "const": "class_feature"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "class": {
+          "type": "string"
+        },
+        "subclass": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "species": {
+      "description": "A species record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "const": "species"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "medium",
+                "small",
+                "small or medium"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "speed": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "darkvision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "creature_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "species_variant": {
+      "description": "A species_variant record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "species"
+      ],
+      "properties": {
+        "kind": {
+          "const": "species_variant"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "species": {
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "background": {
+      "description": "A background record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "const": "background"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ability_scores": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "str",
+                  "dex",
+                  "con",
+                  "int",
+                  "wis",
+                  "cha"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "feat": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skills": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tools": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "feat": {
+      "description": "A feat record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "const": "feat"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "origin",
+                "general",
+                "fighting_style",
+                "epic_boon"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repeatable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prerequisite": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ability_increase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "optional_feature": {
+      "description": "A optional_feature record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "feature_type"
+      ],
+      "properties": {
+        "kind": {
+          "const": "optional_feature"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "feature_type": {
+          "type": "string"
+        },
+        "prerequisite": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "spell": {
+      "description": "A spell record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "level"
+      ],
+      "properties": {
+        "kind": {
+          "const": "spell"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        },
+        "school": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "casting_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "range": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "components": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "concentration": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ritual": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "classes": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attack": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "melee",
+                "ranged"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "saves": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "str",
+                  "dex",
+                  "con",
+                  "int",
+                  "wis",
+                  "cha"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "damage_types": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conditions": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "heals": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cantrip_damage": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]?d(4|6|8|10|12|20|100)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cantrip_damage_5": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]?d(4|6|8|10|12|20|100)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cantrip_damage_11": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]?d(4|6|8|10|12|20|100)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cantrip_damage_17": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]?d(4|6|8|10|12|20|100)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "item": {
+      "description": "A item record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "category"
+      ],
+      "properties": {
+        "kind": {
+          "const": "item"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "adventuring_gear",
+            "ammunition",
+            "artisans_tools",
+            "food_and_drink",
+            "gaming_set",
+            "heavy_armor",
+            "instrument",
+            "light_armor",
+            "medium_armor",
+            "melee_weapon",
+            "mount",
+            "ranged_weapon",
+            "shield",
+            "spellcasting_focus",
+            "tack_and_harness",
+            "tools",
+            "vehicle"
+          ]
+        },
+        "weight": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cost_cp": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weapon_category": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "simple",
+                "martial"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "damage": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([1-9][0-9]?d(4|6|8|10|12|20|100)|[0-9]{1,3})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "versatile_damage": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([1-9][0-9]?d(4|6|8|10|12|20|100)|[0-9]{1,3})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "damage_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "properties": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "ammunition",
+                  "finesse",
+                  "heavy",
+                  "light",
+                  "loading",
+                  "reach",
+                  "thrown",
+                  "two_handed",
+                  "versatile"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mastery": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "range": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ac": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stealth_disadvantage": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "strength_requirement": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "weapon_mastery": {
+      "description": "A weapon_mastery record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "const": "weapon_mastery"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "skill": {
+      "description": "A skill record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "ability"
+      ],
+      "properties": {
+        "kind": {
+          "const": "skill"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ability": {
+          "enum": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha"
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "condition": {
+      "description": "A condition record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "const": "condition"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "language": {
+      "description": "A language record: see https://github.com/ashahide/tome/blob/main/docs/data-format.md",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "const": "language"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "standard",
+                "rare"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "typical_speakers": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "script": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
