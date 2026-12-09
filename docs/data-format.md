@@ -1,6 +1,14 @@
-# Rules data format (version 1)
+# Rules data format (version 2)
 
 Tome contains no rules data. It loads rules from data files in the format below: spells, classes, items and the rest of what the sheet looks up. Where those files come from is up to whoever makes them. A separate project is building them from the SRD 5.2.1. `examples/homebrew.jsonl` is a small invented example of every kind of record.
+
+Every record is flat: keys with plain values (text, numbers, true or false, or a list of names). Nothing is nested.
+
+```json
+{"kind": "spell", "name": "Ember Mote", "level": 0, "classes": ["Lampwarden"], "cantrip_damage": "1d6", "text": "A spark leaps from your hand."}
+```
+
+**Checking and fixing files:** `node scripts/lint-data.js FILE...` lists every problem with its line and a likely fix, and `--fix` fixes what it safely can and lays the file out. See [Checking data files](#checking-data-files).
 
 `web/static/rules.js` implements this document: if they disagree, it's a bug in one of them.
 
@@ -15,16 +23,16 @@ A sheet uses the files chosen on Tome's start screen, or with **Rules data** in 
 
 ## Records
 
-Every record has a `kind` and, except `source`, a `name`. Fields not listed for a kind are an error, so typos are caught rather than ignored.
+Every record has a `kind` and, except `source` and `class_level`, a `name`. Fields not listed for a kind are an error, so typos are caught rather than ignored.
 
-**Required fields** are only these: `title` and `license` for `source`; `hit_die` for `class`; `class` for `subclass`; `class` and `level` for `class_feature`; `species` for `species_variant`; `feature_type` for `optional_feature`; `level` for `spell`; `category` for `item`; `ability` for `skill`. Every other field, `text` included, can be left out or set to `null`.
+**Required fields** are only these: `title` and `license` for `source`; `hit_die` for `class`; `class` and `level` for `class_level`; `class` for `subclass`; `class` and `level` for `class_feature`; `species` for `species_variant`; `feature_type` for `optional_feature`; `level` for `spell`; `category` for `item`; `ability` for `skill`. Every other field, `text` included, can be left out or set to `null`.
 
 Names are written as they should be displayed ("Fire Bolt"). Tome matches them ignoring case, spacing and punctuation, so a character's "fire bolt" finds "Fire Bolt".
 
 Values used throughout:
 
 - **Ability:** `str`, `dex`, `con`, `int`, `wis` or `cha`.
-- **Level tables:** an array of 20 entries, one per class level from 1 to 20.
+- **Lists:** a JSON list of names, such as `["str", "con"]`.
 - **Dice:** `NdM`, as in `1d10`: N from 1 to 99, M one of 4, 6, 8, 10, 12, 20 or 100. Weapon damage can also be a flat number from 0 to 999, as in `"1"`.
 - **Numbers:** whole numbers are 0 or more (up to 1,000,000,000) unless a range is given; `weight` is any number, 0 or more.
 - **Empty text:** a string that is empty or only spaces counts as left out, so a required field can't be `""`.
@@ -64,13 +72,33 @@ Says where a file's records come from and under what terms. Tome shows `attribut
 | `armor_training` | string[] | `light`, `medium`, `heavy`, `shield`. |
 | `weapon_proficiencies` | string[] | `simple`, `martial`, or weapon names. |
 | `tool_proficiencies` | string[] | |
-| `skill_choices` | `{"count": n, "from": [skill names]}` | Leave out `from` for a choice of any skill. |
-| `spell_slots` | level table of integer[9], optional | Slots per spell level 1–9 at each class level. Pact casters list their slots at their slot level. |
-| `prepared_spells` | level table of integers, optional | |
-| `cantrips` | level table of integers, optional | |
-| `weapon_masteries` | `{"level": count}`, optional | E.g. `{"1": 2, "4": 3}`. |
-| `feat_grants` | `[{"level": n, "category": c}]`, optional | Feats the class grants, e.g. a Fighting Style feat at level 2. |
+| `skill_count` | integer, optional | How many skills a character picks, 1 to 18. |
+| `skill_options` | string[], optional | The skills to pick from. Leave it out for a choice of any skill. |
 | `text` | string, optional | |
+
+The class's table (slots, cantrips, prepared spells, masteries and feats by level) is written as `class_level` records.
+
+### `class_level`
+
+One row of a class's table. It has no `name`: its `class` and `level` say which row it is.
+
+| Field | Type | |
+|---|---|---|
+| `class` | string | The class. |
+| `level` | integer | 1 to 20. |
+| `cantrips` | integer, optional | Cantrips known. |
+| `prepared_spells` | integer, optional | Spells prepared. |
+| `slots_1` … `slots_9` | integer, optional | Spell slots of each spell level. Pact casters give their slots at their slot level. |
+| `weapon_masteries` | integer, optional | Weapons the character can master. |
+| `feat` | optional | A feat the class grants at this level: `origin`, `general`, `fighting_style` or `epic_boon`. |
+
+A value holds from its level until a later level changes it, so only the levels where something changes need a record. `feat` counts at its own level only.
+
+```json
+{"kind": "class_level", "class": "Lampwarden", "level": 1, "cantrips": 2, "prepared_spells": 2, "slots_1": 2}
+{"kind": "class_level", "class": "Lampwarden", "level": 3, "prepared_spells": 4, "slots_1": 3}
+{"kind": "class_level", "class": "Lampwarden", "level": 4, "feat": "general"}
+```
 
 ### `subclass`
 
@@ -142,9 +170,10 @@ An `optional_feature` is a class option chosen from a list, such as an Eldritch 
 | `damage_types` | string[], optional | |
 | `conditions` | string[], optional | Conditions it can impose. |
 | `heals` | boolean, optional | |
-| `cantrip_dice` | `{"level": dice}`, optional | Damage by character level, e.g. `{"1": "1d10", "5": "2d10", "11": "3d10", "17": "4d10"}`. |
+| `cantrip_damage` | dice, optional | A cantrip's damage at level 1, e.g. `1d10`. It gains a die at character levels 5, 11 and 17 (`2d10`, `3d10`, `4d10`). |
+| `cantrip_damage_5`, `cantrip_damage_11`, `cantrip_damage_17` | dice, optional | For a cantrip that grows differently: its damage from that level. |
 
-The sheet rolls the first dice expression in `text` when a spell has no `cantrip_dice`.
+The sheet rolls the first dice expression in `text` when a spell has no `cantrip_damage`.
 
 ### `item`
 
@@ -171,8 +200,41 @@ The sheet rolls the first dice expression in `text` when a spell has no `cantrip
 ## Checks when files are chosen
 
 - **Structure:** every record has a known `kind`, the fields listed for it, and the right types and values.
-- **References:** every name a record refers to exists: a subclass's class; a class feature's class and subclass; a species variant's species; a spell's classes; a weapon's mastery; a background's feat; a class's skill choices.
+- **References:** every name a record refers to exists: a subclass's class; a class feature's class and subclass; a species variant's species; a spell's classes; a weapon's mastery; a background's feat; a class's skill options; a class level's class.
 - **JSON:** no key appears twice in one object, and nothing is nested more than 8 levels deep.
 - **Limits:** files up to 50 MiB, strings up to 50,000 bytes (UTF-8), and no control or invisible characters except the line break `\n` (tabs and carriage returns are rejected too).
 - **Where:** each problem names the file and the line (`.jsonl`) or record number (`.json`).
 - **Characters:** before new files replace a sheet's rules data, Tome lists the character's class, species, lineage, background, spells and items that the new data doesn't have. Those entries stay on the sheet as the player's own, keeping their notes, without rules text.
+
+## Checking data files
+
+`scripts/lint-data.js` runs the same checks as Tome on files you're editing, so a file it passes loads in Tome. It needs [Node.js](https://nodejs.org) 20 or later and nothing else. Give files that are used together at once, so names one file uses from another are found.
+
+```sh
+node scripts/lint-data.js rules/my-homebrew.jsonl tests/data/srd-5.2.1.jsonl
+```
+
+```text
+my-homebrew.jsonl:4: unknown field lvl (did you mean "level"?)
+my-homebrew.jsonl:9: item "Rope": category: "adventuring gear" is not one of … (did you mean "adventuring_gear"?)
+2 problems. --fix fixes them all.
+```
+
+- **`--fix`:** fixes what it can be sure of and writes the file back. It fixes misspelled field names and kinds, values written differently from the format (`"Strength"` for `str`, `"1D6"` for `1d6`, `"10"` for `10`, `"yes"` for `true`, one name where a list is wanted), and tabs, Windows line breaks and invisible characters. It also lays each record out on one line, `kind` and `name` first, and converts format 1 files to format 2. It lists every change and every problem left to fix by hand. It doesn't change a line that isn't JSON or that gives a key twice.
+- **`--check`:** fails if a file isn't laid out as `--fix` would write it.
+- **`--to json` or `--to jsonl`:** writes a copy in the other kind of file beside the original. It never overwrites a file.
+- **Exit status:** 0 when there are no problems, 1 when there are, 2 for a mistake in the command.
+
+### In an editor
+
+The [format's JSON Schema](data-format.schema.json) (`docs/data-format.schema.json`) describes `.json` data files for editors: those that read schemas complete field names and underline mistakes as you type. In VS Code, add to your settings:
+
+```json
+"json.schemas": [{ "fileMatch": ["rules/*.json"], "url": "./docs/data-format.schema.json" }]
+```
+
+Write a `.json` file there, then convert it with `--to jsonl` if you want one.
+
+## Format 1
+
+Format 1 kept a class's table inside the class record, as lists of 20 levels, and a cantrip's damage as an object of levels. Tome still reads format 1 files and sheets, converting them as it loads. `node scripts/lint-data.js --fix FILE` rewrites a format 1 file in format 2.

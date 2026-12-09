@@ -40,6 +40,7 @@ const SPLITS = [
   { page: "Data-format-spells", title: "Spells", starts: ["### `spell`"] },
   { page: "Data-format-items", title: "Items and short kinds", starts: ["### `item`"] },
   { page: "Data-format-checks", title: "Checks", starts: ["## Checks when files are chosen"] },
+  { page: "Checking-data-files", title: "Checking data files", starts: ["## Checking data files"] },
 ];
 
 // Wiki pages: name -> { src (repository path), text }.

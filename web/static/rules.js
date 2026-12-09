@@ -11,7 +11,10 @@
  *   sources  each file's source record, for the attribution footer
  */
 const Rules = (() => {
-  const FORMAT_VERSION = 1;
+  // Version 2 writes everything as flat key-value records (class tables as
+  // class_level records). Files and sheets from version 1 still load: each
+  // old record is upgraded as it's read (upgrade below).
+  const FORMAT_VERSION = 2;
   const MAX_FILE_BYTES = 50 << 20;
   const MAX_STRING_BYTES = 50000;
 
@@ -20,7 +23,7 @@ const Rules = (() => {
     string: "string", int: "int", number: "number", bool: "bool", strings: "strings",
     ability: "ability", abilities: "abilities", levelInts: "levelInts", slots: "slots",
     levelCounts: "levelCounts", levelDice: "levelDice", skillChoices: "skillChoices",
-    featGrants: "featGrants", dice: "dice",
+    featGrants: "featGrants", dice: "dice", roll: "roll",
   };
   const req = (name, type) => ({ name, type, required: true });
   const opt = (name, type) => ({ name, type, required: false });
@@ -61,9 +64,13 @@ const Rules = (() => {
       oneOf(opt("caster_progression", T.string), ...CASTER), opt("subclass_title", T.string),
       oneOf(opt("armor_training", T.strings), "light", "medium", "heavy", "shield"),
       opt("weapon_proficiencies", T.strings), opt("tool_proficiencies", T.strings),
-      opt("skill_choices", T.skillChoices), opt("spell_slots", T.slots), opt("prepared_spells", T.levelInts),
-      opt("cantrips", T.levelInts), opt("weapon_masteries", T.levelCounts), opt("feat_grants", T.featGrants),
-      opt("text", T.string)],
+      between(opt("skill_count", T.int), 1, 18), opt("skill_options", T.strings), opt("text", T.string)],
+    // One row of a class's table. Each value holds from this level until a
+    // later level changes it; feat is granted at this level only.
+    class_level: [req("class", T.string), between(req("level", T.int), 1, 20),
+      between(opt("cantrips", T.int), 0, 99), between(opt("prepared_spells", T.int), 0, 99),
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => between(opt(`slots_${n}`, T.int), 0, 99)),
+      between(opt("weapon_masteries", T.int), 0, 99), oneOf(opt("feat", T.string), ...FEAT_CATEGORY)],
     subclass: [req("class", T.string), opt("short_name", T.string), oneOf(opt("caster_progression", T.string), ...CASTER),
       opt("spellcasting_ability", T.ability), opt("text", T.string)],
     class_feature: [req("class", T.string), opt("subclass", T.string), between(req("level", T.int), 1, 20), opt("text", T.string)],
@@ -79,7 +86,10 @@ const Rules = (() => {
       opt("components", T.string), opt("duration", T.string), opt("concentration", T.bool), opt("ritual", T.bool),
       opt("classes", T.strings), opt("text", T.string), oneOf(opt("attack", T.string), "melee", "ranged"),
       opt("saves", T.abilities), opt("damage_types", T.strings), opt("conditions", T.strings), opt("heals", T.bool),
-      opt("cantrip_dice", T.levelDice)],
+      // A cantrip's damage at level 1, which adds a die at 5, 11 and 17
+      // unless those levels are given.
+      opt("cantrip_damage", T.roll), opt("cantrip_damage_5", T.roll), opt("cantrip_damage_11", T.roll),
+      opt("cantrip_damage_17", T.roll)],
     item: [oneOf(req("category", T.string), ...sortedKeys(ITEM_CATEGORIES)), opt("weight", T.number), opt("cost_cp", T.int),
       oneOf(opt("weapon_category", T.string), "simple", "martial"), opt("damage", T.dice), opt("versatile_damage", T.dice),
       opt("damage_type", T.string), oneOf(opt("properties", T.strings), ...sortedKeys(ITEM_PROPERTIES)), opt("mastery", T.string),
@@ -90,6 +100,9 @@ const Rules = (() => {
     condition: [opt("text", T.string)],
     language: [oneOf(opt("type", T.string), "standard", "rare"), opt("typical_speakers", T.string), opt("script", T.string)],
   };
+  // Kinds without a "name": a source, and a class table row (its class and level).
+  const NAMELESS = new Set(["source", "class_level"]);
+  const labelOf = (kind, obj) => (kind === "class_level" ? `${obj.class} level ${obj.level}` : "");
 
   const DICE = /^[1-9][0-9]?d(4|6|8|10|12|20|100)$/;
   const DAMAGE = /^([1-9][0-9]?d(4|6|8|10|12|20|100)|[0-9]{1,3})$/; // dice or a flat number
@@ -100,6 +113,48 @@ const Rules = (() => {
 
   // How names match: case, spacing and punctuation don't count.
   const norm = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{Nd}]/gu, "");
+
+  // suggest finds what a misspelled word most likely meant, for "did you
+  // mean" hints (and scripts/lint-data.js's fixes): a match ignoring case
+  // and punctuation, then the fewest typos (more allowed in longer words),
+  // then an abbreviation ("lvl" for "level"). It returns the best options:
+  // none if nothing is close, several if they tie.
+  const squash = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{Nd}]/gu, "");
+  function typos(a, b) { // edits, counting a swap of neighbours as one
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+    return d[a.length][b.length];
+  }
+  const abbreviates = (short, long) => {
+    if (short.length < 2 || short[0] !== long[0] || long.length > short.length * 3) return false;
+    let i = 0;
+    for (const c of long) if (c === short[i]) i++;
+    return i === short.length;
+  };
+  function suggest(word, options) {
+    const w = squash(word);
+    if (!w) return [];
+    const allowed = w.length <= 4 ? 1 : w.length <= 8 ? 2 : 3;
+    let best = [], bestScore = Infinity;
+    for (const o of new Set(options)) {
+      const s = squash(o);
+      if (!s || o === word) continue;
+      let score = s === w ? 0 : typos(w, s);
+      if (score > allowed) score = abbreviates(w, s) ? allowed + 0.5 : Infinity;
+      if (score < bestScore) { best = [o]; bestScore = score; } else if (score === bestScore && score !== Infinity) best.push(o);
+    }
+    return best.slice(0, 3);
+  }
+  const meant = (word, options) => {
+    const s = suggest(word, options);
+    return s.length ? ` (did you mean ${s.map(quote).join(" or ")}?)` : "";
+  };
 
   class Problem extends Error {}
   const fail = (msg) => { throw new Problem(msg); };
@@ -115,18 +170,29 @@ const Rules = (() => {
   const isWhole = (x) => typeof x === "number" && Number.isInteger(x) && Math.abs(x) <= 1e9;
   const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 
+  // An ability is its abbreviation; "Strength" or "STR" get a hint.
+  const abilityFor = (s) => {
+    const w = squash(s);
+    return ABILITIES.find((a) => a === w || ABILITY_FULL[a] === w) || null;
+  };
+  const notAbility = (s) => {
+    const a = abilityFor(s);
+    return `${quote(s)} is not an ability (${ABILITIES.join(", ")})${a ? ` (did you mean ${quote(a)}?)` : ""}`;
+  };
+
   // checkValue checks one field's value and returns it, or undefined if the
   // field is absent or null.
   function checkValue(f, v) {
     if (v === undefined || v === null) return undefined;
     const notOneOf = (s) => f.enum && !f.enum.includes(s);
     switch (f.type) {
-      case T.string: case T.ability: case T.dice: {
+      case T.string: case T.ability: case T.dice: case T.roll: {
         if (typeof v !== "string") fail("want a string");
         checkText(v);
-        if (f.type === T.ability && !ABILITIES.includes(v)) fail(`${quote(v)} is not an ability (str, dex, con, int, wis, cha)`);
+        if (f.type === T.roll && !DICE.test(v)) fail(`${quote(v)} is not dice like 1d8`);
+        if (f.type === T.ability && !ABILITIES.includes(v)) fail(notAbility(v));
         if (f.type === T.dice && !DAMAGE.test(v)) fail(`${quote(v)} is not dice like 1d8, or a number`);
-        if (notOneOf(v)) fail(`${quote(v)} is not one of ${f.enum.join(", ")}`);
+        if (notOneOf(v)) fail(`${quote(v)} is not one of ${f.enum.join(", ")}${meant(v, f.enum)}`);
         return v.trim() === "" ? undefined : v;
       }
       case T.int: {
@@ -145,8 +211,8 @@ const Rules = (() => {
         if (!Array.isArray(v) || v.some((s) => typeof s !== "string")) fail("want an array of strings");
         for (const s of v) {
           checkText(s);
-          if (f.type === T.abilities && !ABILITIES.includes(s)) fail(`${quote(s)} is not an ability (str, dex, con, int, wis, cha)`);
-          if (notOneOf(s)) fail(`${quote(s)} is not one of ${f.enum.join(", ")}`);
+          if (f.type === T.abilities && !ABILITIES.includes(s)) fail(notAbility(s));
+          if (notOneOf(s)) fail(`${quote(s)} is not one of ${f.enum.join(", ")}${meant(s, f.enum)}`);
         }
         return [...v];
       }
@@ -226,23 +292,111 @@ const Rules = (() => {
     }
   }
 
-  function parseRecord(text) {
+  // parseRecords reads one record's text: a format-1 record can become several.
+  function parseRecords(text) {
     let obj;
     try { obj = JSON.parse(text); } catch (err) { fail(`not a JSON object: ${err.message}`); }
     if (!isObject(obj)) fail("not a JSON object");
     checkStructure(text);
+    return upgrade(obj).map(checkRecord);
+  }
+
+  // ---------------------------------------------------------------- format 1
+  // Format 1 kept class tables in the class record (arrays of 20 levels, and
+  // objects keyed by level) and a cantrip's damage keyed by level. upgrade
+  // turns such a record into format-2 records; any other record is returned
+  // as it is. The old values are checked first, so mistakes in them are
+  // reported as before.
+  const V1_CLASS = [opt("skill_choices", T.skillChoices), opt("spell_slots", T.slots), opt("prepared_spells", T.levelInts),
+    opt("cantrips", T.levelInts), opt("weapon_masteries", T.levelCounts), opt("feat_grants", T.featGrants)];
+  const V1_SPELL = [opt("cantrip_dice", T.levelDice)];
+  const isV1 = (obj) => (obj.kind === "class" && V1_CLASS.some((f) => f.name in obj)) || (obj.kind === "spell" && "cantrip_dice" in obj);
+
+  function oldValues(obj, fields) {
+    const label = `${obj.kind} ${quote(obj.name)}`;
+    const v = {};
+    for (const f of fields) {
+      try { v[f.name] = checkValue(f, obj[f.name]); } catch (err) {
+        if (err instanceof Problem) fail(`${label}: ${f.name}: ${err.message}`);
+        throw err;
+      }
+    }
+    return v;
+  }
+
+  function upgrade(obj) {
+    if (!isV1(obj) || typeof obj.name !== "string") return [obj];
+    const out = { ...obj };
+    if (obj.kind === "spell") {
+      const { cantrip_dice: dice } = oldValues(obj, V1_SPELL);
+      delete out.cantrip_dice;
+      if (!dice) return [out];
+      const levels = Object.keys(dice).map(Number);
+      if (!dice[1] || levels.some((l) => ![1, 5, 11, 17].includes(l))) {
+        fail(`spell ${quote(obj.name)}: cantrip_dice: give levels 1, 5, 11 and 17 to convert it`);
+      }
+      out.cantrip_damage = dice[1];
+      for (const l of [5, 11, 17]) if (dice[l] && dice[l] !== scaledDie(dice[1], l)) out[`cantrip_damage_${l}`] = dice[l];
+      return [out];
+    }
+    const old = oldValues(obj, V1_CLASS);
+    for (const f of V1_CLASS) delete out[f.name];
+    if (old.skill_choices) {
+      if ("skill_count" in obj || "skill_options" in obj) fail(`class ${quote(obj.name)}: has both skill_choices and skill_count or skill_options`);
+      out.skill_count = old.skill_choices.count;
+      if (old.skill_choices.from) out.skill_options = old.skill_choices.from;
+    }
+    const rows = [];
+    for (let level = 1; level <= 20; level++) {
+      const row = { kind: "class_level", class: obj.name, level };
+      const changed = (table, k, value) => {
+        const before = level > 1 ? table(level - 1) : 0;
+        if (value !== before) row[k] = value;
+      };
+      if (old.cantrips) changed((l) => old.cantrips[l - 1], "cantrips", old.cantrips[level - 1]);
+      if (old.prepared_spells) changed((l) => old.prepared_spells[l - 1], "prepared_spells", old.prepared_spells[level - 1]);
+      if (old.spell_slots) {
+        for (let n = 1; n <= 9; n++) changed((l) => old.spell_slots[l - 1][n - 1], `slots_${n}`, old.spell_slots[level - 1][n - 1]);
+      }
+      if (old.weapon_masteries?.[level] !== undefined) row.weapon_masteries = old.weapon_masteries[level];
+      const feats = (old.feat_grants || []).filter((g) => g.level === level);
+      if (feats.length > 1) fail(`class ${quote(obj.name)}: feat_grants: two feats at level ${level} can't be converted`);
+      if (feats.length) row.feat = feats[0].category;
+      if (Object.keys(row).length > 3) rows.push(row);
+    }
+    return [out, ...rows];
+  }
+
+  // A cantrip's dice at a character level, the usual way: one more die at
+  // 5, 11 and 17 ("1d10" -> "2d10", "3d10", "4d10").
+  function scaledDie(dice, level) {
+    const m = /^(\d+)d(\d+)$/.exec(dice);
+    const extra = level >= 17 ? 3 : level >= 11 ? 2 : level >= 5 ? 1 : 0;
+    return `${Number(m[1]) + extra}d${m[2]}`;
+  }
+
+  function checkRecord(obj) {
     const kind = obj.kind;
     if (typeof kind !== "string" || !kind) fail('missing "kind"');
     const fields = Object.hasOwn(KINDS, kind) ? KINDS[kind] : null;
-    if (!fields) fail(`unknown kind ${quote(kind)}`);
-    const r = { kind, name: "", fields: {} };
-    if (kind !== "source") {
+    if (!fields) fail(`unknown kind ${quote(kind)}${meant(kind, Object.keys(KINDS)) || ` (kinds: ${Object.keys(KINDS).join(", ")})`}`);
+    const r = { kind, name: labelOf(kind, obj), fields: {} };
+    if (!NAMELESS.has(kind)) {
       let name;
       try { name = checkValue({ name: "name", type: T.string }, obj.name); } catch { name = undefined; }
       if (name === undefined) fail(`${kind}: missing "name"`);
       r.name = name;
     }
-    const known = new Set(["kind", ...(kind !== "source" ? ["name"] : []), ...fields.map((f) => f.name)]);
+    const known = new Set(["kind", ...(!NAMELESS.has(kind) ? ["name"] : []), ...fields.map((f) => f.name)]);
+    // Unknown fields first: a misspelled field would otherwise show up as a
+    // required one missing.
+    const unknown = Object.keys(obj).filter((k) => !known.has(k)).sort();
+    if (unknown.length) {
+      const free = [...known].filter((k) => !(k in obj));
+      const hints = unknown.map((k) => k + meant(k, free));
+      const list = hints.some((h, i) => h !== unknown[i]) ? "" : `; a ${kind} has ${fields.map((f) => f.name).join(", ")}`;
+      fail(`${kind} ${quote(r.name)}: unknown field ${hints.join(", ")}${list}`);
+    }
     for (const f of fields) {
       let v;
       try { v = checkValue(f, obj[f.name]); } catch (err) {
@@ -255,8 +409,6 @@ const Rules = (() => {
       }
       r.fields[f.name] = v;
     }
-    const unknown = Object.keys(obj).filter((k) => !known.has(k)).sort();
-    if (unknown.length) fail(`${kind} ${quote(r.name)}: unknown field ${unknown.join(", ")}`);
     return r;
   }
 
@@ -298,9 +450,10 @@ const Rules = (() => {
     const records = [], problems = [];
     for (const raw of raws) {
       try {
-        const r = parseRecord(raw.text);
-        r.line = raw.line;
-        records.push(r);
+        for (const r of parseRecords(raw.text)) {
+          r.line = raw.line;
+          records.push(r);
+        }
       } catch (err) {
         if (!(err instanceof Problem)) throw err;
         problems.push(`${name} ${isArray ? "record" : "line"} ${raw.line}: ${err.message}`);
@@ -317,6 +470,7 @@ const Rules = (() => {
       case "class_feature": return `${norm(f.class)}/${norm(f.subclass)}/${norm(r.name)}/${f.level}`;
       case "species_variant": return norm(f.species) + "/" + norm(r.name);
       case "optional_feature": return norm(f.feature_type) + "/" + norm(r.name);
+      case "class_level": return norm(f.class) + "/" + f.level;
     }
     return norm(r.name);
   }
@@ -337,7 +491,7 @@ const Rules = (() => {
 
   // crossCheck finds duplicates and references to records that don't exist.
   function crossCheck(all) {
-    const problems = [], seen = new Map(), names = {}, subclasses = new Set(), feats = [];
+    const problems = [], seen = new Map(), names = {}, printed = {}, subclasses = new Set(), feats = [];
     for (const r of all) {
       const k = r.kind + ":" + key(r);
       if (seen.has(k)) {
@@ -346,13 +500,17 @@ const Rules = (() => {
       }
       seen.set(k, r);
       (names[r.kind] ||= new Set()).add(norm(r.name));
+      (printed[r.kind] ||= []).push(r.name);
       if (r.kind === "subclass") {
         subclasses.add(key(r));
         subclasses.add(norm(r.fields.class) + "/" + norm(r.name));
       } else if (r.kind === "feat") feats.push(r.name);
     }
     const has = (kind, name) => !!names[kind]?.has(norm(name));
-    const missing = (r, what, name) => problems.push(`${where(r)}: ${r.kind} ${quote(r.name)} refers to ${what} ${quote(name)}, which isn't defined`);
+    const KIND_OF = { "weapon mastery": "weapon_mastery" };
+    const missing = (r, what, name) => problems.push(`${where(r)}: ${r.kind} ${quote(r.name)} refers to ${what} ${quote(name)}, which isn't defined` +
+      meant(name, what === "subclass" ? all.filter((x) => x.kind === "subclass" && norm(x.fields.class) === norm(r.fields.class)).map((x) => x.name)
+        : printed[KIND_OF[what] || what] || []));
     for (const r of all) {
       const f = r.fields;
       switch (r.kind) {
@@ -365,7 +523,8 @@ const Rules = (() => {
         case "spell": for (const c of f.classes || []) if (!has("class", c)) missing(r, "class", c); break;
         case "item": if (f.mastery && !has("weapon_mastery", f.mastery)) missing(r, "weapon mastery", f.mastery); break;
         case "background": if (f.feat && !featRef(f.feat, feats)) missing(r, "feat", f.feat); break;
-        case "class": for (const s of f.skill_choices?.from || []) if (!has("skill", s)) missing(r, "skill", s); break;
+        case "class": for (const s of f.skill_options || []) if (!has("skill", s)) missing(r, "skill", s); break;
+        case "class_level": if (!has("class", f.class)) missing(r, "class", f.class); break;
       }
     }
     return problems;
@@ -399,7 +558,7 @@ const Rules = (() => {
       const s = src.fields;
       const rest = recs.filter((r) => r.kind !== "source");
       sources.push({ title: s.title, version: s.version ?? null, license: s.license, attribution: s.attribution ?? null,
-        url: s.url ?? null, file: file.name.split(/[\\/]/).pop(), records: rest.length });
+        url: s.url ?? null, file: file.name.split(/[\\/]/).pop(), records: new Set(rest.map((r) => r.line)).size }); // as the file has them
       for (const r of rest) records.push({ ...r, file: file.name, source: s.title });
     }
     problems.push(...crossCheck(records));
@@ -415,7 +574,7 @@ const Rules = (() => {
   function check(data) {
     if (data == null) return null;
     const bad = (why) => new LoadError([`the sheet's rules data ${why}`]);
-    if (!isObject(data) || data.format !== FORMAT_VERSION) throw bad(`isn't in data format ${FORMAT_VERSION}`);
+    if (!isObject(data) || (data.format !== FORMAT_VERSION && data.format !== 1)) throw bad(`isn't in data format 1 or ${FORMAT_VERSION}`);
     if (!Array.isArray(data.sources) || !Array.isArray(data.records)) throw bad("is incomplete");
     const base = (name) => String(name ?? "").split(/[\\/]/).pop();
     const files = data.sources.map((s, i) => {
@@ -428,10 +587,14 @@ const Rules = (() => {
       if (!isObject(r) || !isObject(r.fields) || r.kind === "source") throw bad("has a damaged record");
       const f = files.find((x) => x.title === r.source && x.name === base(r.file));
       if (!f) throw bad(`has a record (${r.kind} ${quote(String(r.name))}) from no source it keeps`);
-      f.out.push({ ...r.fields, kind: r.kind, name: r.name });
+      f.out.push({ ...r.fields, kind: r.kind, ...(NAMELESS.has(r.kind) ? {} : { name: r.name }) });
     }
-    return load(files.map((f) => ({ name: f.name,
+    const checked = load(files.map((f) => ({ name: f.name,
       data: f.name.toLowerCase().endsWith(".json") ? JSON.stringify(f.out) : f.out.map((x) => JSON.stringify(x)).join("\n") })));
+    // Written out here one record a line, a file's count would change: keep
+    // the count of the file it came from.
+    checked.sources.forEach((s, i) => { if (Number.isInteger(data.sources[i].records)) s.records = data.sources[i].records; });
+    return checked;
   }
 
   // ---------------------------------------------------------------- rows
@@ -555,8 +718,56 @@ const Rules = (() => {
     "skills", "species", "spells", "weapon_masteries"];
 
   // build turns loaded data ({records, sources}) into what the sheet uses.
+  // classTables rebuilds a class's tables from its class_level records, in
+  // the shape the sheet reads: arrays of 20 levels, masteries and feats by
+  // level.
+  function classTables(rows) {
+    if (!rows.length) return {};
+    const at = (k) => (rows.some((x) => x.fields[k] !== undefined) ? (() => {
+      const out = [];
+      let v = 0;
+      for (let level = 1; level <= 20; level++) {
+        const row = rows.find((x) => x.fields.level === level);
+        if (row?.fields[k] !== undefined) v = row.fields[k];
+        out.push(v);
+      }
+      return out;
+    })() : null);
+    const slots = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => at(`slots_${n}`));
+    const masteries = rows.filter((x) => x.fields.weapon_masteries !== undefined);
+    const feats = rows.filter((x) => x.fields.feat).sort((a, b) => a.fields.level - b.fields.level);
+    return {
+      cantrips: at("cantrips") ?? undefined,
+      prepared_spells: at("prepared_spells") ?? undefined,
+      spell_slots: slots.some(Boolean) ? Array.from({ length: 20 }, (_, i) => slots.map((col) => (col ? col[i] : 0))) : undefined,
+      weapon_masteries: masteries.length ? Object.fromEntries(masteries.map((x) => [String(x.fields.level), x.fields.weapon_masteries])) : undefined,
+      feat_grants: feats.length ? feats.map((x) => ({ level: x.fields.level, category: x.fields.feat })) : undefined,
+    };
+  }
+
+  // A cantrip's damage by character level, from cantrip_damage and its
+  // optional overrides.
+  function cantripScaling(f) {
+    if (!f.cantrip_damage) return undefined;
+    const out = { 1: f.cantrip_damage };
+    for (const l of [5, 11, 17]) out[l] = f[`cantrip_damage_${l}`] || scaledDie(f.cantrip_damage, l);
+    return out;
+  }
+
   function build(data) {
-    const records = data?.records || [];
+    const all = data?.records || [];
+    // Format-2 records, as the rows below read them: class tables back in
+    // their class, and a cantrip's damage by level.
+    const tableRows = all.filter((r) => r.kind === "class_level");
+    const records = all.filter((r) => r.kind !== "class_level").map((r) => {
+      if (r.kind === "class") {
+        const f = { ...r.fields, ...classTables(tableRows.filter((x) => norm(x.fields.class) === norm(r.name))) };
+        if (f.skill_count) f.skill_choices = { count: f.skill_count, ...(f.skill_options ? { from: f.skill_options } : {}) };
+        return { ...r, fields: f };
+      }
+      if (r.kind === "spell" && r.fields.cantrip_damage) return { ...r, fields: { ...r.fields, cantrip_dice: cantripScaling(r.fields) } };
+      return r;
+    });
     const feats = records.filter((r) => r.kind === "feat").map((r) => r.name);
     const skills = records.filter((r) => r.kind === "skill").map((r) => r.name.toLowerCase()).sort(byText);
     const tables = Object.fromEntries(Object.keys(COLUMNS).map((t) => [t, []]));
@@ -634,7 +845,22 @@ const Rules = (() => {
     return out;
   }
 
-  return { FORMAT_VERSION, MAX_FILE_BYTES, parse, load, check, build, missing, norm, LoadError };
+  // What scripts/lint-data.js needs to fix files and write the editor schema:
+  // the same definitions the checks use.
+  const spec = Object.freeze({
+    KINDS, T, ABILITIES, FEAT_CATEGORY, DICE, DAMAGE, INVISIBLE, MAX_STRING_BYTES, MAX_DEPTH: 8,
+    abilityFor, suggest, NAMELESS, squash,
+    // Format-1 record -> format-2 records; null if its old values are wrong.
+    upgrade(obj) {
+      try { return isV1(obj) ? upgrade(obj) : null; } catch (err) { if (err instanceof Problem) return null; throw err; }
+    },
+    // The problem with a record's text (a key twice, too deep), or null.
+    structure(text, maxDepth = 8) {
+      try { checkStructure(text, maxDepth); return null; } catch (err) { if (err instanceof Problem) return err.message; throw err; }
+    },
+  });
+
+  return { FORMAT_VERSION, MAX_FILE_BYTES, parse, load, check, build, missing, norm, LoadError, spec };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = Rules;
