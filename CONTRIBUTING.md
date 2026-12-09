@@ -36,7 +36,7 @@ make test            # unit tests, then the browser tests
 make build           # dist/tome.html
 ```
 
-Linting and the browser tests need [uv](https://docs.astral.sh/uv/); the browser tests also need Chromium. See the README.
+Linting and the browser tests need [uv](https://docs.astral.sh/uv/); the browser tests also need Chromium. See [Development](docs/wiki/Development.md).
 
 ## What goes in the repository
 
