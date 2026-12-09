@@ -32,6 +32,16 @@ page = page.replace(/<script src="(static\/[a-z-]+\.js)"><\/script>/g, (_, rel) 
   return `<script>\n${safe(read(rel), "script")}</script>`;
 });
 if (/\b(src|href)="static\//.test(page)) throw new Error("a static/ reference was left in the page");
+
+// Nothing in the page may load anything from anywhere: its code and styles
+// are inline, images (the portrait) are data: or blob: URLs. A sheet file is
+// a copy of this page, so it keeps the policy, and a sheet someone sends you
+// can't make your browser contact a server.
+const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; " +
+  "base-uri 'none'; form-action 'none'";
+const charset = '<meta charset="utf-8">';
+if (!page.includes(charset)) throw new Error("no <meta charset> to put the security policy after");
+page = page.replace(charset, `${charset}\n<meta http-equiv="Content-Security-Policy" content="${CSP}">`);
 if (!styles || !scripts) throw new Error("no stylesheet or scripts found to inline");
 
 fs.mkdirSync(path.dirname(out), { recursive: true });

@@ -31,7 +31,7 @@ test("the example loads, translated to the sheet's codes", () => {
   assert.equal(lanternStaff.type, "M");
   assert.deepEqual(lanternStaff.properties, ["V"]);
   const cls = ref.classes[0];
-  assert.equal(cls.caster_progression, "artificer");
+  assert.equal(cls.caster_progression, "half-up");
   assert.equal(cls.subclasses[0].caster_progression, null);
   assert.equal(cls.subclasses[0].short_name, "Long Night");
   assert.equal(cls.skill_choices.choose.count, 2);
@@ -124,4 +124,24 @@ test("no data builds an empty reference", () => {
   assert.deepEqual(ref, { empty: true });
   assert.deepEqual(offline, { class_features: [], refs: {} });
   assert.deepEqual(sources, []);
+});
+
+test("rules data kept in a sheet is checked again, as the files were", () => {
+  const data = Rules.load([file("tests/data/srd-5.2.1.jsonl"), file("examples/homebrew.jsonl")]);
+  const again = Rules.check(JSON.parse(JSON.stringify(data)));
+  assert.deepEqual(Rules.build(again), Rules.build(data));
+  assert.equal(Rules.check(null), null);
+  const damaged = (change) => {
+    const d = JSON.parse(JSON.stringify(data));
+    change(d);
+    try { Rules.check(d); } catch (err) { if (err instanceof Rules.LoadError) return err.problems.join("\n"); throw err; }
+    return "";
+  };
+  assert.match(damaged((d) => { d.records[0].kind = "constructor"; }), /unknown kind "constructor"/);
+  assert.match(damaged((d) => { d.records[0].kind = "__proto__"; }), /unknown kind "__proto__"/);
+  assert.match(damaged((d) => { d.records[4].fields.onload = "x"; }), /unknown field onload/);
+  assert.match(damaged((d) => { d.records[4].fields.text = 5; }), /want a string/);
+  assert.match(damaged((d) => { d.records[4].source = "Elsewhere"; }), /from no source it keeps/);
+  assert.match(damaged((d) => { d.records[4] = null; }), /a damaged record/);
+  assert.match(damaged((d) => { d.format = 2; }), /isn't in data format 1/);
 });

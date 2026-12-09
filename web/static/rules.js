@@ -42,7 +42,7 @@ const Rules = (() => {
   };
   const SIZES = { medium: "M", small: "S", "small or medium": "S/M" };
   const FEAT_CATEGORIES = { origin: "Origin", general: "General", fighting_style: "Fighting Style", epic_boon: "Epic Boon" };
-  const CLASS_CASTER = { full: "full", half: "artificer", third: "1/3", pact: "pact" };
+  const CLASS_CASTER = { full: "full", half: "half-up", third: "1/3", pact: "pact" };
   const SUBCLASS_CASTER = { full: "full", half: "1/2", third: "1/3", pact: "pact" };
   const ATTACK_CODES = { melee: "M", ranged: "R" };
   const ABILITY_FULL = { str: "strength", dex: "dexterity", con: "constitution", int: "intelligence", wis: "wisdom", cha: "charisma" };
@@ -233,7 +233,7 @@ const Rules = (() => {
     checkStructure(text);
     const kind = obj.kind;
     if (typeof kind !== "string" || !kind) fail('missing "kind"');
-    const fields = KINDS[kind];
+    const fields = Object.hasOwn(KINDS, kind) ? KINDS[kind] : null;
     if (!fields) fail(`unknown kind ${quote(kind)}`);
     const r = { kind, name: "", fields: {} };
     if (kind !== "source") {
@@ -407,6 +407,33 @@ const Rules = (() => {
     return { format: FORMAT_VERSION, sources, records };
   }
 
+  // check re-checks the rules data a sheet file keeps (what load returned when
+  // the files were chosen). A sheet file can come from anyone, so it gets
+  // every check load makes: the records are written back out as the files
+  // they came from and loaded again. Returns the data as load gives it, or
+  // null for none; throws LoadError.
+  function check(data) {
+    if (data == null) return null;
+    const bad = (why) => new LoadError([`the sheet's rules data ${why}`]);
+    if (!isObject(data) || data.format !== FORMAT_VERSION) throw bad(`isn't in data format ${FORMAT_VERSION}`);
+    if (!Array.isArray(data.sources) || !Array.isArray(data.records)) throw bad("is incomplete");
+    const base = (name) => String(name ?? "").split(/[\\/]/).pop();
+    const files = data.sources.map((s, i) => {
+      if (!isObject(s)) throw bad(`has a damaged source (${i + 1})`);
+      const head = { kind: "source" };
+      for (const k of ["title", "version", "license", "attribution", "url"]) if (s[k] != null) head[k] = s[k];
+      return { name: base(s.file) || `rules-${i + 1}.jsonl`, title: s.title, out: [head] };
+    });
+    for (const r of data.records) {
+      if (!isObject(r) || !isObject(r.fields) || r.kind === "source") throw bad("has a damaged record");
+      const f = files.find((x) => x.title === r.source && x.name === base(r.file));
+      if (!f) throw bad(`has a record (${r.kind} ${quote(String(r.name))}) from no source it keeps`);
+      f.out.push({ ...r.fields, kind: r.kind, name: r.name });
+    }
+    return load(files.map((f) => ({ name: f.name,
+      data: f.name.toLowerCase().endsWith(".json") ? JSON.stringify(f.out) : f.out.map((x) => JSON.stringify(x)).join("\n") })));
+  }
+
   // ---------------------------------------------------------------- rows
   // Each record becomes a row with the columns the sheet reads (the same
   // for every row of a kind; absent values are null).
@@ -558,7 +585,7 @@ const Rules = (() => {
       backgrounds: sorted("backgrounds", "name").map((r) => pick(r, "name", "abilities", "feat", "feat_ref", "skills", "tools")),
       feats: sorted("feats", "category", "name").map((r) => pick(r, "name", "category", "repeatable", "prerequisite", "ability_text")),
       optional_features: sorted("optional_features", "kind", "name").map((r) => pick(r, "name", "kind", "prerequisite")),
-      // Roll metadata for the Actions page; the dice are the first "NdM" in the text.
+      // Roll metadata for the Combat page's actions; the dice are the first "NdM" in the text.
       spells: sorted("spells", "level", "name").map((r) => ({
         ...pick(r, "name", "level", "school", "casting_time", "range", "components", "duration", "concentration", "ritual",
           "classes", "attack", "saves", "damage_types", "conditions", "heals", "scaling"),
@@ -607,7 +634,7 @@ const Rules = (() => {
     return out;
   }
 
-  return { FORMAT_VERSION, MAX_FILE_BYTES, parse, load, build, missing, norm, LoadError };
+  return { FORMAT_VERSION, MAX_FILE_BYTES, parse, load, check, build, missing, norm, LoadError };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = Rules;

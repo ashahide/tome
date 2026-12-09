@@ -34,12 +34,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Pull requests into main come from develop
+      - name: Pull requests into main come from this repository's develop
         env:
           HEAD: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ "$HEAD" != develop ]; then
-            echo "::error::Pull requests into main come from develop; this one is from $HEAD. Open it against develop instead."
+          if [ "$HEAD" != develop ] || [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::Pull requests into main come from $REPO's develop; this one is from $HEAD_REPO:$HEAD. Open it against develop instead."
             exit 1
           fi
 

@@ -43,8 +43,8 @@
     <div class="toolbar-more" id="toolbar-more">
       <button type="button" id="btn-history" data-help="Saved versions of this character: what changed and when, with Restore.">History</button>
       <button type="button" id="btn-short-rest" data-help="Short rest (1 hour): see what comes back and spend Hit Dice to heal, then finish it. Restores short-rest uses and Warlock pact slots.">Short rest</button>
-      <button type="button" id="btn-long-rest" data-help="Long rest (8 hours, 2024 rules): see what comes back first: all HP and Hit Dice, spell slots and resources, and one level of Exhaustion removed.">Long rest</button>
-      <a class="button" id="btn-export" href="#" download data-help="Download the character as a JSON file: a backup, or something to import elsewhere.">Export JSON</a>
+      <button type="button" id="btn-long-rest" data-help="Long rest (8 hours): see what comes back first: all HP and Hit Dice, spell slots and resources, and one level of Exhaustion removed.">Long rest</button>
+      <a class="button" id="btn-export" href="#" download data-help="Download the character as a JSON file, for other tools. Tome can't open it again: to back up a character, copy its .html file.">Export JSON</a>
       <button type="button" id="btn-rules" data-help="The rules data this sheet uses: where it came from, and changing it for other data files.">Rules data</button>
       <button type="button" id="btn-settings" data-help="Settings for this browser: autosave, colours, odds bars, and the keyboard shortcuts.">Settings</button>
       <label class="autosave" data-help="Save automatically a moment after each change. The setting is remembered in this browser."><input type="checkbox" id="autosave"> Autosave</label>
@@ -88,13 +88,13 @@
       <div class="card">
         <h2 data-help="Where your character comes from: species, background and outlook.">Origin</h2>
         <div class="field-grid">
-          <label><span data-help="2024 species set your size, speed and special traits. They no longer give ability score increases; your background does.">Species</span>
+          <label><span data-help="Species set your size, speed and special traits. They no longer give ability score increases; your background does.">Species</span>
             <select data-field="species" id="species-select"></select></label>
           <label><span data-help="Some species choose a lineage, legacy or ancestry (Elf lineage, Tiefling legacy, Goliath ancestry, Dragonborn color). Its traits appear on the Features page.">Lineage</span>
             <select data-field="lineage" id="lineage-select"></select></label>
           <label><span data-help="Small or Medium. Some species let you choose.">Size</span>
             <select data-field="size" id="size-select"></select></label>
-          <label><span data-help="2024 backgrounds give +2/+1 or +1/+1/+1 to three listed abilities, two skills, a tool and an Origin feat.">Background</span>
+          <label><span data-help="Backgrounds give +2/+1 or +1/+1/+1 to three listed abilities, two skills, a tool and an Origin feat.">Background</span>
             <select data-field="background" id="background-select"></select></label>
           <label><span data-help="Your character's moral and ethical outlook. Roleplaying only.">Alignment</span>
             <select data-field="alignment" id="alignment-select"></select></label>
@@ -127,7 +127,7 @@
         </div>
       </div>
       <div class="card">
-        <h2 data-help="Base scores (standard array, point buy or rolls) plus your background's increases and any feats. Checked against the 2024 character creation rules.">Score origins</h2>
+        <h2 data-help="Base scores (standard array, point buy or rolls) plus your background's increases and any feats. Checked against the SRD 5.2.1 character creation rules.">Score origins</h2>
         <div id="origins"></div>
       </div>
     </section>
@@ -149,7 +149,6 @@
       <div class="card" id="plain-checks"></div>
     </section>
 
-    <!-- ============================================================ Actions -->
     <!-- ============================================================ Combat
          Everything for a fight on one page: your turn in the main column,
          vitals, slots and uses in the side column (sticky on wide screens). -->
@@ -189,7 +188,7 @@
                   <div><span data-help="Rolls of 9 or lower (a natural 1 counts as two). Taking damage at 0 HP is also a failure, two on a critical hit. Three failures: you die.">Failures</span><span class="pips fail" id="death-failures"></span></div>
                 </div>
               </div>
-              <label class="inline-field"><span data-help="2024 Exhaustion: each level gives −2 to every d20 test and −5 ft speed; level 6 is death. A long rest removes one level. The sheet applies the penalties for you.">Exhaustion</span>
+              <label class="inline-field"><span data-help="Exhaustion: each level gives −2 to every d20 test and −5 ft speed; level 6 is death. A long rest removes one level. The sheet applies the penalties for you.">Exhaustion</span>
                 <select data-field="exhaustion" data-type="int" id="exhaustion-select"></select>
               </label>
             </div>
@@ -243,7 +242,7 @@
     <section class="page" id="page-resources" hidden>
       <div class="card">
         <div class="section-head"><h2 data-help="Limited uses that recharge on a rest. Click the circles to spend uses.">Resources</h2><button type="button" class="small" id="btn-add-resource" data-help="Track a new limited-use feature, such as Rage or Bardic Inspiration.">+ Resource</button></div>
-        <p class="hint">Limited uses such as Lay on Hands, Channel Divinity, Rage, Ki or Bardic Inspiration. The rest buttons refill them by the rule you pick.</p>
+        <p class="hint">Limited uses such as Lay on Hands, Channel Divinity, Rage, Focus Points or Bardic Inspiration. The rest buttons refill them by the rule you pick.</p>
         <div id="resources"></div>
       </div>
       <div class="card" id="use-checks"></div>

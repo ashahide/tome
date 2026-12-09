@@ -164,7 +164,7 @@ def page(context, errors):
 def open_sheet(page, url, ready="true"):
     """Open a sheet file, with saves going to a stand-in file."""
     page.goto(url)
-    page.wait_for_function(f"typeof state === 'object' && state && !document.querySelector('.layout').hidden && ({ready})")
+    page.wait_for_function(f"() => typeof state === 'object' && state && !document.querySelector('.layout').hidden && ({ready})")
     page.evaluate("fileHandle = window.__handle('test-paladin.html')")
     return page
 
@@ -194,7 +194,7 @@ def tip(page, selector):
 def settled(page):
     """Wait until the sheet has nothing unsaved and no save in flight."""
     page.wait_for_timeout(100)
-    page.wait_for_function("!dirty && !saving", timeout=8000)
+    page.wait_for_function("() => !dirty && !saving", timeout=8000)
 
 
 def js(page, expr):

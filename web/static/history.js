@@ -140,9 +140,19 @@ const History = (() => {
   function fromFile(fh) {
     const out = [];
     let data = null;
-    for (const v of fh?.versions || []) {
-      if (v.data) data = JSON.parse(JSON.stringify(v.data));
-      else if (data && v.delta) {
+    // A file can come from anyone: skip anything that isn't a version, and
+    // keep only the shape diff gives each change.
+    const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+    const cleanChange = (c) => {
+      const out = { field: c.field };
+      for (const k of ["from", "to"]) if (k in c) out[k] = c[k] == null ? "" : String(c[k]);
+      for (const k of ["added", "removed", "changed"]) if (k in c) out[k] = Array.isArray(c[k]) ? c[k].map(String) : [];
+      return out;
+    };
+    for (const v of Array.isArray(fh?.versions) ? fh.versions : []) {
+      if (!isObject(v)) break;
+      if (isObject(v.data)) data = JSON.parse(JSON.stringify(v.data));
+      else if (data && isObject(v.delta)) {
         data = { ...data };
         for (const [k, x] of Object.entries(v.delta)) {
           if (x === null) delete data[k];
@@ -150,7 +160,8 @@ const History = (() => {
         }
       } else break; // a delta with nothing to apply it to: stop there
       const { delta: _d, data: _x, ...meta } = v;
-      out.push({ ...meta, label: meta.label || "", changes: meta.changes || [], data });
+      out.push({ ...meta, label: typeof meta.label === "string" ? meta.label : "",
+        changes: Array.isArray(meta.changes) ? meta.changes.filter((c) => isObject(c) && typeof c.field === "string").map(cleanChange) : [], data });
     }
     return out;
   }

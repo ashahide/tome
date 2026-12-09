@@ -19,11 +19,11 @@ GitHub Actions runs these on every pull request (`.github/workflows/ci.yml`). A 
 | Check | What it does | Required into |
 |---|---|---|
 | `lint` | `node --check` on every script, ESLint (`eslint.config.js`), ruff on the browser tests (`ruff.toml`) | `develop`, `main` |
-| `unit tests` | `node --test tests/js/`: the data loader against every rule of the data format, history, fuzzy matching; then the build | `develop`, `main` |
+| `unit tests` | `node --test tests/js/*.test.js`: the data loader against every rule of the data format, history, fuzzy matching; then the build | `develop`, `main` |
 | `security` | zizmor audits the workflows; pip-audit checks the browser tests' pinned packages for known vulnerabilities | `develop`, `main` |
 | `browser tests` | the whole sheet in Chromium (Playwright), on the built `tome.html` | `main` |
 | `wiki build` | builds the wiki from the docs (`scripts/wiki.js`), checking every link | `main` |
-| `source branch` | a pull request into `main` comes from `develop` | `main` |
+| `source branch` | a pull request into `main` comes from this repository's `develop` | `main` |
 | `codeql`, `dependency review` | GitHub code scanning and dependency review; they run once the repository is public | — |
 
 Dependabot (`.github/dependabot.yml`) opens pull requests into `develop` to keep the pinned actions and test packages current.
@@ -36,7 +36,7 @@ make test            # unit tests, then the browser tests
 make build           # dist/tome.html
 ```
 
-The browser tests need [uv](https://docs.astral.sh/uv/) and Chromium; see the README.
+Linting and the browser tests need [uv](https://docs.astral.sh/uv/); the browser tests also need Chromium. See the README.
 
 ## What goes in the repository
 

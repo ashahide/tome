@@ -24,7 +24,7 @@ def test_poisoned(sheet, page, tome):
     assert js(page, "rollReasons('check', 'wis', 'Perception').mode") == "dis"
     assert js(page, "passiveScore('Perception', 'wis')") == js(page, "10 + skillBonus('Perception', 'wis')") - 5
     assert js(page, "rollReasons('save', 'con').mode") == "normal"
-    page.wait_for_function("!dirty && !saving")
+    page.wait_for_function("() => !dirty && !saving")
     assert tome.character(page)["conditions"] == ["Poisoned"]
     cond(page, "Poisoned")
     assert js(page, "attackMode(attackRows()[0])") == "normal"
@@ -54,7 +54,7 @@ def test_unconscious_implies_prone_and_incapacitated(sheet, page):
     cond(page, "Prone")  # implied: can't be switched off on its own
     assert js(page, "state.conditions") == ["Unconscious"]
     page.keyboard.press("Control+z")  # undo the Unconscious, and the effect comes back
-    page.wait_for_function("state.conditions.length === 0")
+    page.wait_for_function("() => state.conditions.length === 0")
     assert [e["name"] for e in js(page, "state.effects")] == ["Shield of Faith"]
 
 

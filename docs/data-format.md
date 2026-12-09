@@ -4,7 +4,7 @@ Tome contains no rules data. It loads rules from data files in the format below:
 
 `web/static/rules.js` implements this document: if they disagree, it's a bug in one of them.
 
-A sheet uses the files chosen on Tome's start screen, or under **⋯ → Rules data**, and keeps a copy of them in its file. Choosing files replaces all the rules data a sheet has. Every file is checked first, and if any check fails, nothing changes.
+A sheet uses the files chosen on Tome's start screen, or with **Rules data** in the top bar (under **⋯** on a phone), and keeps a copy of them in its file. Choosing files replaces all the rules data a sheet has. Every file is checked first, and if any check fails, nothing changes. A sheet's copy is checked again each time the sheet opens, since a sheet file can come from anyone.
 
 ## Files
 
@@ -25,7 +25,9 @@ Values used throughout:
 
 - **Ability:** `str`, `dex`, `con`, `int`, `wis` or `cha`.
 - **Level tables:** an array of 20 entries, one per class level from 1 to 20.
-- **Dice:** `NdM`, as in `1d10`. Weapon damage can also be a flat number, as in `"1"`.
+- **Dice:** `NdM`, as in `1d10`: N from 1 to 99, M one of 4, 6, 8, 10, 12, 20 or 100. Weapon damage can also be a flat number from 0 to 999, as in `"1"`.
+- **Numbers:** whole numbers are 0 or more (up to 1,000,000,000) unless a range is given; `weight` is any number, 0 or more.
+- **Empty text:** a string that is empty or only spaces counts as left out, so a required field can't be `""`.
 
 ### Rules text
 
@@ -44,7 +46,7 @@ Says where a file's records come from and under what terms. Tome shows `attribut
 
 | Field | Type | |
 |---|---|---|
-| `title` | string | Shown in the sheet's rules search, e.g. "SRD 5.2.1". |
+| `title` | string | Shown as each entry's source when you read it, in the Rules data list and in the footer, e.g. "SRD 5.2.1". |
 | `version` | string, optional | |
 | `license` | string | E.g. "CC-BY-4.0", or "Homebrew, all rights reserved". |
 | `attribution` | string, optional | The notice the license requires, verbatim. |
@@ -54,7 +56,7 @@ Says where a file's records come from and under what terms. Tome shows `attribut
 
 | Field | Type | |
 |---|---|---|
-| `hit_die` | integer | 6, 8, 10 or 12. |
+| `hit_die` | integer | 4 to 20 (normally 6, 8, 10 or 12). |
 | `saves` | ability[] | Saving throw proficiencies. |
 | `spellcasting_ability` | ability, optional | |
 | `caster_progression` | optional | `full`, `half` (rounded up, from level 1), `third` or `pact`. |
@@ -169,6 +171,8 @@ The sheet rolls the first dice expression in `text` when a spell has no `cantrip
 ## Checks when files are chosen
 
 - **Structure:** every record has a known `kind`, the fields listed for it, and the right types and values.
-- **References:** every name a record refers to exists: a subclass's class, a spell's classes, a weapon's mastery, a background's feat.
-- **Limits:** files up to 50 MiB, strings up to 50,000 characters, and no control or invisible characters except line breaks.
-- **Characters:** before new files replace a sheet's rules data, Tome lists any name on the character that the new data doesn't have. Those entries stay on the sheet as the player's own, keeping their notes, without rules text.
+- **References:** every name a record refers to exists: a subclass's class; a class feature's class and subclass; a species variant's species; a spell's classes; a weapon's mastery; a background's feat; a class's skill choices.
+- **JSON:** no key appears twice in one object, and nothing is nested more than 8 levels deep.
+- **Limits:** files up to 50 MiB, strings up to 50,000 bytes (UTF-8), and no control or invisible characters except the line break `\n` (tabs and carriage returns are rejected too).
+- **Where:** each problem names the file and the line (`.jsonl`) or record number (`.json`).
+- **Characters:** before new files replace a sheet's rules data, Tome lists the character's class, species, lineage, background, spells and items that the new data doesn't have. Those entries stay on the sheet as the player's own, keeping their notes, without rules text.

@@ -58,7 +58,7 @@ def test_labelled_steps_and_restore(sheet, page, tome):
     assert "HP 31 → 11" in rows[0] and "current" in rows[0]
     assert any("Long rest" in r for r in rows)
     page.locator("#history-dialog .history-row:has(b:text-is('Long rest')) button:text-is('Restore')").click()
-    page.wait_for_function("state.current_hp === 31")
+    page.wait_for_function("() => state.current_hp === 31")
     settled(page)
     versions = tome.versions(page)
     assert versions[0]["label"].startswith("Restored the ")

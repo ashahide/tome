@@ -29,7 +29,7 @@ const FALLBACK_SKILLS = [
 const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "True Neutral",
   "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil", "Unaligned"];
 
-// 2024 exhaustion: each level is -2 to every d20 test and -5 ft speed; level 6 kills.
+// Exhaustion (SRD 5.2.1): each level is -2 to every d20 test and -5 ft speed; level 6 kills.
 const EXHAUSTION = ["None", ...[1, 2, 3, 4, 5].map((n) => `${n} · −${2 * n} to d20 tests, −${5 * n} ft speed`), "6 · Death"];
 
 // XP needed to reach level n+1 (index n-1).
@@ -47,7 +47,7 @@ const CASTER_SLOTS = [
 const PROPERTY_NAMES = { F: "finesse", L: "light", H: "heavy", "2H": "two-handed", V: "versatile",
   T: "thrown", R: "reach", A: "ammunition", LD: "loading", S: "special", RLD: "reload" };
 
-// Short versions of the 2024 weapon property and mastery rules, for popups.
+// Short versions of the SRD 5.2.1 weapon property and mastery rules, for popups.
 const PROPERTY_HELP = {
   A: "Ammunition: each attack uses one piece of ammunition. After the fight you can recover half of what you used.",
   F: "Finesse: use Strength or Dexterity for the attack and damage rolls (the same one for both).",
@@ -116,7 +116,19 @@ function useRules(data) {
   refFeats = indexBy(REF.feats);
   refOptional = indexBy(REF.optional_features);
 }
-useRules(readJSON("rules-data"));
+// The rules data in the file gets every check chosen files get (Rules.check):
+// a sheet file can come from anyone. If it fails, the sheet opens without it.
+let rulesProblem = null;
+function checkedRules(data) {
+  try { return Rules.check(data); } catch (err) {
+    if (!(err instanceof Rules.LoadError)) throw err;
+    rulesProblem = err.problems[0];
+    return null;
+  }
+}
+useRules(checkedRules(readJSON("rules-data")));
+// Where the Rules data button is, for messages.
+const RULES_BUTTON = "Rules data in the top bar (under ⋯ on a phone)";
 
 // Saved versions, newest first (history.js), and the character as the file
 // had it: the first save records that as "Before history began".
@@ -448,7 +460,7 @@ function initiativeCalc() {
 }
 const initiative = () => abilityMod("dex") + (state.initiative_bonus || 0) - d20Penalty();
 
-// Fixed hit points (2024): the first class's die at level 1, then the die's
+// Fixed hit points (SRD 5.2.1): the first class's die at level 1, then the die's
 // average rounded up (die ÷ 2 + 1) for every other level; Con modifier each level.
 function hpCalc() {
   const rows = [];
@@ -554,7 +566,7 @@ function onFieldChange(field) {
 
 // ---------------------------------------------------------------- rules automation
 
-// 2024 species set speed and size only; ability scores come from the background
+// Species set speed and size only; ability scores come from the background
 // and every character starts with Common plus two standard languages.
 function applySpecies() {
   const sp = refSpecies.get(lc(state.species));
@@ -750,7 +762,7 @@ function renderAbilities() {
   )));
 }
 
-// Exhaustion (2024): every d20 test is reduced by 2 per level.
+// Exhaustion (SRD 5.2.1): every d20 test is reduced by 2 per level.
 const d20Penalty = () => 2 * Math.min(5, state.exhaustion || 0);
 
 // Small tags beside a modifier: proficiency, and bonuses or penalties in play.
@@ -1062,7 +1074,7 @@ function effectInfo(e) {
       const freeLeft = free ? free.max - free.used : 0;
       info.cost = `${ordinal(ref.level)}-level slot or higher (${left} left)${free ? ` or a free cast (${freeLeft} left)` : ""}`;
       info.costLeft = left + freeLeft;
-      info.costHelp = `Casting it uses a spell slot of ${ordinal(ref.level)} level or higher: tick it on the Spells page. 2024 rule: one spell slot per turn.${free ? ` "${free.name}" on the Resources page casts it without a slot.` : ""}`;
+      info.costHelp = `Casting it uses a spell slot of ${ordinal(ref.level)} level or higher: tick it on the Spells page. Rule: one spell slot per turn.${free ? ` "${free.name}" on the Resources page casts it without a slot.` : ""}`;
     } else {
       info.cost = "no slot"; info.costLeft = Infinity;
     }
@@ -1082,7 +1094,7 @@ function effectInfo(e) {
 }
 
 // ---------------------------------------------------------------- conditions
-// 2024 conditions (Exhaustion has its own control). What each changes:
+// SRD 5.2.1 conditions (Exhaustion has its own control). What each changes:
 // attack: your attack rolls; checks: your ability checks; against: attack
 // rolls against you; failSaves: saves you fail automatically; saves:
 // Advantage/Disadvantage on a save; speed0; incap: Incapacitated; prone.
@@ -1216,7 +1228,7 @@ function renderConditionsCard() {
     return explain(h("li", { class: "cond-line" }, h("b", {}, condLabel(c)), " ", what.length ? what.join("; ") + "." : c.text), `${c.name}: ${c.text}`);
   });
   return h("div", { class: "card", id: "conditions-card" },
-    h("h2", {}, explain(h("span", {}, "Conditions"), "Switch on a condition while it applies (2024 rules). Attack rolls, checks, saves, Initiative and Speed everywhere on the sheet take it into account, and their tooltips say why. Exhaustion is beside your HP.")),
+    h("h2", {}, explain(h("span", {}, "Conditions"), "Switch on a condition while it applies (SRD 5.2.1). Attack rolls, checks, saves, Initiative and Speed everywhere on the sheet take it into account, and their tooltips say why. Exhaustion is beside your HP.")),
     h("div", { class: "cond-grid" }, chips),
     lines.length ? h("ul", { class: "cond-lines" }, lines) : h("p", { class: "empty-note" }, "None. Your rolls are normal."));
 }
@@ -1385,7 +1397,7 @@ function originChecks() {
   const okPattern = pattern === "2,1" || pattern === "1,1,1";
   out.push([okPattern && !wrong.length, `Background increases: ${where}`,
     `${bg ? `${bg.name} allows ${allowed.map((a) => ABILITY_NAMES[a] || a).join(", ")}. ` : "Pick a background on the Character page. "}` +
-    "2024 rules: +2 to one and +1 to another, or +1 to all three." +
+    "Backgrounds: +2 to one and +1 to another, or +1 to all three." +
     (!okPattern ? " These increases don't fit that pattern." : "") +
     (wrong.length ? ` ${wrong.map(([a]) => ABILITY_NAMES[a]).join(", ")} isn't one of the background's abilities.` : "")]);
   const others = ABILITIES.filter((a) => otherIncrease(a)).map((a) => [a, otherIncrease(a)]);
@@ -1499,7 +1511,7 @@ function computeAC() {
     rows.push(["Unarmored", 10], ["Dexterity modifier", signed(dex)]);
   }
   if (shield) {
-    // 2024: a Shield only adds to AC if you have training with it.
+    // SRD 5.2.1: a Shield only adds to AC if you have training with it.
     if (armorProficient(shield.ref)) rows.push([shield.ref.name, signed(shield.ref.ac || 2)]);
     else notes.push(`${shield.ref.name}: no Shield training, so no AC bonus.`);
   }
@@ -1588,7 +1600,7 @@ function weaponProficient(ref) {
   return state.proficiencies.some((p) => {
     if (p.kind !== "weapon") return false;
     const n = lc(p.name);
-    // 2024 Rogue/Monk: "Martial weapons that have the Finesse or Light property".
+    // SRD 5.2.1 Rogue/Monk: "Martial weapons that have the Finesse or Light property".
     const restricted = n.match(/^martial weapons that have the (.+) propert/);
     if (restricted) {
       return ref.weapon_category === "martial" &&
@@ -1640,7 +1652,7 @@ function attackRows() {
   for (const { it, ref } of equippedRefs()) {
     if (!ref || !["M", "R"].includes(ref.type)) continue;
     const props = ref.properties || [];
-    // 2024 Monk weapons: simple melee weapons and martial melee weapons with Light.
+    // SRD 5.2.1 Monk weapons: simple melee weapons and martial melee weapons with Light.
     const monkWeapon = monk > 0 && ref.type === "M" &&
       (ref.weapon_category === "simple" || (ref.weapon_category === "martial" && props.includes("L")));
     let ab = ref.type === "R" ? dex : str;
@@ -1908,7 +1920,7 @@ function renderResources() {
   const box = $("#resources");
   box.replaceChildren();
   if (state.resources.length === 0) {
-    box.append(h("p", { class: "empty-note" }, "Track limited uses here: Rage, Ki points, Channel Divinity, Bardic Inspiration…"));
+    box.append(h("p", { class: "empty-note" }, "Track limited uses here: Rage, Focus Points, Channel Divinity, Bardic Inspiration…"));
   }
   state.resources.forEach((r, i) => {
     const pipRow = () => r.max <= 30
@@ -2310,7 +2322,7 @@ function setJournalXP(e, xp) {
   e.xp = xp;
   state.xp = Math.max(0, (state.xp || 0) + d);
   markDirty(); fillFields();
-  const box = $(`#journal [data-entry="${e.id}"] .journal-xp-note`);
+  const box = $(`#journal [data-entry="${CSS.escape(String(e.id))}"] .journal-xp-note`);
   if (box) box.textContent = xpNote(e);
 }
 const xpNote = (e) => e.xp ? `Added to your XP (now ${(state.xp || 0).toLocaleString()}).` : "";
@@ -2502,8 +2514,8 @@ function casters() {
 }
 
 // Half casters: the importer stores a class's "half" progression (rounded
-// up, spellcasting from level 1) as "artificer" and a subclass's as "1/2".
-const HALF_CASTER = new Set(["artificer", "1/2"]);
+// up, spellcasting from level 1) as "half-up" and a subclass's as "1/2".
+const HALF_CASTER = new Set(["half-up", "1/2"]);
 
 function spellSlots() {
   const cs = casters();
@@ -2740,7 +2752,7 @@ async function openRef(kind, name) {
 
 // ---------------------------------------------------------------- rests
 
-// 2024 long rest: all HP, all spent Hit Dice, spell slots, one exhaustion level.
+// Long rest (SRD 5.2.1): all HP, all spent Hit Dice, spell slots, one exhaustion level.
 function longRest(extra = []) {
   state.current_hp = state.max_hp;
   state.temp_hp = 0;
@@ -2761,7 +2773,7 @@ function longRest(extra = []) {
 function shortRest(extra = []) {
   state.resources.forEach((r) => {
     if (r.reset === "short") r.used = 0;
-    else if (r.reset === "short-one" && r.used > 0) r.used -= 1; // e.g. Channel Divinity (2024)
+    else if (r.reset === "short-one" && r.used > 0) r.used -= 1; // e.g. Channel Divinity
   });
   delete state.spell_slots[0];
   // An hour passes: only effects with more than 600 rounds left (Mage Armor) survive.
@@ -2775,7 +2787,7 @@ function shortRest(extra = []) {
 
 // ---------------------------------------------------------------- rest rules
 
-// Limited uses that come from features, per the 2024 rules: how many you get
+// Limited uses that come from features, per the SRD 5.2.1: how many you get
 // at your level and when they come back. Rests follow them, and the
 // Resources page offers to add missing ones or fix a wrong maximum or reset.
 // reset: "long" (all on a long rest), "short" (all on a short or long rest),
@@ -2867,7 +2879,7 @@ function renderUseChecks() {
   const sync = () => { markDirty(); renderResources(); renderActions(); };
   box.replaceChildren(...[
     h("div", { class: "section-head" },
-      h("h2", {}, explain(h("span", {}, "From your features"), "Limited uses your class, species and feats give you at your level, by the 2024 rules, and when they come back. Rests use the recharge rule of each tracked use.")),
+      h("h2", {}, explain(h("span", {}, "From your features"), "Limited uses your class, species and feats give you at your level, by the SRD 5.2.1, and when they come back. Rests use the recharge rule of each tracked use.")),
       todo.length > 1 ? h("button", { type: "button", class: "small primary", onclick: () => { todo.forEach(applyUseCheck); labelEdit("Fixed uses from features"); sync(); toast(`Updated ${todo.length} uses from your features.`); },
         "data-help": "Add every missing use and fix every wrong maximum or recharge below." }, `Fix all (${todo.length})`) : null),
     checks.length ? h("div", { class: "use-checks" }, checks.map((c) => h("div", { class: `use-check ${c.status}` },
@@ -3317,7 +3329,7 @@ function updateUndoButtons() {
 }
 
 // What changed between two characters, as [{field, from, to, added, removed, changed}];
-// the same shape the server's history uses.
+// the same shape History records use.
 function diffStates(a, b) {
   const out = [];
   const short = (v) => { const t = String(v ?? "").replace(/\s+/g, " "); return t.length > 40 ? t.slice(0, 39) + "…" : t; };
@@ -3523,7 +3535,7 @@ async function restoreVersion(v) {
 
 const cap = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 
-// 2024 basic actions. `skills` are the checks the action usually calls for.
+// SRD 5.2.1 basic actions. `skills` are the checks the action usually calls for.
 const BASIC_ACTIONS = [
   { name: "Dash", desc: "Gain extra movement equal to your Speed for the rest of the turn.", effect: () => `+${effectiveSpeed().speed} ft of movement` },
   { name: "Disengage", desc: "Your movement doesn't provoke Opportunity Attacks for the rest of the turn.", effect: () => "move away safely" },
@@ -3826,7 +3838,7 @@ function renderActions() {
   const bonusRows = [
     ...byKind("bonus"),
     ...spellRows("bonus"),
-    ...potions.map((it) => actRow({ name: `Drink ${it.name}`, tag: "item", desc: "In the 2024 rules, drinking a potion or giving one to a creature within 5 ft is a Bonus Action.", open: () => openRef("items", it.name),
+    ...potions.map((it) => actRow({ name: `Drink ${it.name}`, tag: "item", desc: "Drinking a potion or giving one to a creature within 5 ft is a Bonus Action.", open: () => openRef("items", it.name),
       effect: /healing/i.test(it.name) ? "heal (see potion)" : "see item", extra: explain(h("span", { class: "uses" }, `×${it.quantity ?? 1}`), "How many you carry.") })),
   ];
   const lightWeapons = equippedRefs().filter((e) => e.ref?.type === "M" && (e.ref.properties || []).includes("L"));
@@ -3859,7 +3871,7 @@ function renderActions() {
       chip("bonus action", bonusRows.length ? "1" : "—", bonusRows.length ? "One Bonus Action, but only for something that says it uses one (listed below)." : "You only get a Bonus Action if a feature or spell gives you something to do with it. Nothing does yet."),
       chip("reaction", "1 / round", "One Reaction per round, even on other creatures' turns. It comes back at the start of your turn."),
       castableSpells().some((sp) => refSpells.get(lc(sp.name))?.level > 0)
-        ? chip("spell slot", "1 / turn", "2024 rule: you can expend only one spell slot per turn to cast spells. A slotted Divine Smite and a slotted spell can't share a turn, though a cantrip or a free cast (from a feature, without a slot) still can.")
+        ? chip("spell slot", "1 / turn", "You can expend only one spell slot per turn to cast spells. A slotted Divine Smite and a slotted spell can't share a turn, though a cantrip or a free cast (from a feature, without a slot) still can.")
         : null,
       chip("free", "1 object", "Interact with one object for free during your move or action: draw or stow a weapon, open a door, pick up an item. Talking is free too."),
     ),
@@ -4231,7 +4243,7 @@ function castSpell(sp, ref, opt, target = "me", who = "") {
   const round = state.combat_round || 0;
   const notes = [];
   if (opt.level >= 0 && round > 0 && state.casts.some((c) => c.round === round && c.slot_level >= 0)) {
-    notes.push("You already spent a spell slot this round. 2024 rule: one slot per turn (a Reaction spell on someone else's turn is fine).");
+    notes.push("You already spent a spell slot this round. Rule: one slot per turn (a Reaction spell on someone else's turn is fine).");
   }
   if (opt.level > 0) state.spell_slots[opt.level] = (state.spell_slots[opt.level] || 0) + 1;
   else if (opt.level === 0) state.spell_slots[0] = (state.spell_slots[0] || 0) + 1;
@@ -4262,7 +4274,7 @@ function undoCast() {
 }
 
 // ---------------------------------------------------------------- preparing spells
-// 2024 rules for changing prepared spells, by class (from each class's
+// SRD 5.2.1 rules for changing prepared spells, by class (from each class's
 // Spellcasting feature). onRest: on a long rest; any: as many as you like.
 const PREP_RULES = {
   Cleric: { onRest: true, any: true, short: "any number", text: "After a long rest, change any number of prepared spells, from the whole Cleric list." },
@@ -4341,7 +4353,7 @@ function renderPrepare() {
     ];
     return h("section", { class: "prep-class" },
       h("h3", {}, c.class),
-      explain(h("p", { class: "hint" }, c.rule.text), "The 2024 rule for this class's Spellcasting feature."),
+      explain(h("p", { class: "hint" }, c.rule.text), "The SRD 5.2.1 rule for this class's Spellcasting feature."),
       h("p", { class: "prep-status" }, ...status),
       over ? h("p", { class: "hint warn" }, `That's more than ${c.max}: drop ${picks.size - c.max}.`) : null,
       tooMany ? h("p", { class: "hint warn" }, c.rule.onRest ? `The rules allow one swap per long rest; this is ${swaps}. Fine if you're setting up or your DM agrees.` : "The rules only allow this when you gain a level. Fine if you're levelling up or setting up.") : null,
@@ -4420,7 +4432,7 @@ function castButton(sp, ref) {
       o.length ? `Spends ${o.length === 1 ? o[0].label : "a slot or free use you pick"} and logs it in Spell slots (Combat page), where Undo gives it back.` : `No ${ordinal(ref.level)}-level or higher slots left. A long rest restores them.`,
       EFFECTS.some((e) => lc(e.name) === lc(ref.name)) ? `It also switches on ${ref.name} in Active effects.` : null,
       EFFECTS.some((e) => lc(e.name) === lc(ref.name) && e.targets) ? "Pick who it's on first: on someone else it doesn't change your numbers." : null,
-      "2024 rule: one spell slot per turn." ] };
+      "Rule: one spell slot per turn." ] };
   });
 }
 
@@ -4454,7 +4466,7 @@ function renderSlotCard() {
       h("h2", {}, explain(h("span", {}, "Spell slots"), "Spent slots stay marked until a long rest (pact slots: short rest). Cast buttons on your spells mark them for you.")),
       state.casts.length ? h("button", { type: "button", class: "small", onclick: undoCast }, "Undo last") : null),
     rows.length ? h("div", { class: "slot-rows" }, rows) : h("p", { class: "empty-note" }, "No spell slots at your level."),
-    slotThisRound ? explain(h("p", { class: "effect-status warn" }, `Slot already spent in round ${round}: no more slotted spells this turn.`), "2024 rule: one spell slot per turn. Cantrips and free casts are still fine; a Reaction spell on another creature's turn is fine too.") : null,
+    slotThisRound ? explain(h("p", { class: "effect-status warn" }, `Slot already spent in round ${round}: no more slotted spells this turn.`), "Rule: one spell slot per turn. Cantrips and free casts are still fine; a Reaction spell on another creature's turn is fine too.") : null,
     log.length ? h("div", { class: "cast-log" },
       explain(h("div", { class: "cast-log-head" }, `Cast since your long rest · ${state.casts.length}`), "Every spell cast with a Cast button since your last long rest, newest first. A long rest clears it."),
       log.map((c) => explain(h("div", { class: "cast-entry" }, h("b", {}, c.spell), " ", h("span", {}, castLabel(c)), c.round ? h("span", { class: "muted" }, ` · round ${c.round}`) : null),
@@ -4613,7 +4625,7 @@ function applyTheme() {
 const PORTRAIT_MAX = 900; // longest side in pixels after downscaling
 
 // Read an image file, downscale it to PORTRAIT_MAX and re-encode it as JPEG
-// (about 100-200 KB), so it can live in the database and the standalone file.
+// so it fits in the sheet file.
 function loadPortrait(file) {
   if (!file || !file.type.startsWith("image/")) { toast("That isn't an image file."); return; }
   const url = URL.createObjectURL(file);
@@ -4729,7 +4741,7 @@ function renderSummary() {
     })));
   }
   if (state.combat_round > 0) {
-    items.push(item("combat", "Combat", `Round ${state.combat_round}`, "In combat. Next round and End are beside your HP on the Combat page; timed effects count down each round.", "flag"));
+    items.push(item("combat", "Combat", `Round ${state.combat_round}`, "In combat. Next round and End are on the Combat page, below HP and AC; timed effects count down each round.", "flag"));
   }
   const conds = conditionsInPlay();
   if (conds.length) {
@@ -5087,7 +5099,13 @@ function renderAll() {
   renderAutoFeatures();
 }
 
+// A portrait is an image kept in the file (loadPortrait makes a JPEG data
+// URL). Anything else, such as a web address in a sheet someone sent you, is
+// dropped: opening a sheet never contacts a server.
+const PORTRAIT = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+
 function normalize(c) {
+  if (typeof c.portrait !== "string" || !PORTRAIT.test(c.portrait)) c.portrait = "";
   for (const k of ["classes", "saves", "conditions", "money_log", "journal", "skills", "proficiencies", "items", "spells", "resources", "features"]) c[k] ||= [];
   c.spell_slots ||= {};
   c.hit_dice_used ||= {};
@@ -5216,7 +5234,8 @@ function init() {
   loadClassFeatures();
   loadOriginTexts();
   renderAttribution();
-  if (REF.empty) toast("This sheet has no rules data: add some under ⋯ → Rules data.", 8000);
+  if (rulesProblem) toast(`This sheet's rules data failed a check, so it opened without it (${rulesProblem}). Choose the files again with ${RULES_BUTTON}.`, 12000);
+  else if (REF.empty) toast(`This sheet has no rules data: add some with ${RULES_BUTTON}.`, 8000);
 }
 
 // The menus that offer rules items, feats and features by name.
@@ -5348,10 +5367,10 @@ function showStart() {
     try {
       const sheet = readSheetFile(await file.text());
       // A sheet from before rules data was kept in the file: use the files picked here.
-      const rules = sheet.rules || chosen;
+      const rules = sheet.rules ? Rules.check(sheet.rules) : chosen;
       startSheet({ ...sheet, rules, handle });
-      if (!sheet.rules) toast(chosen ? "This sheet didn't keep its rules data: it now uses the files you picked. Save to keep them in it." : "This sheet didn't keep its rules data. Add some under ⋯ → Rules data.", 8000);
-    } catch (err) { toast(`Couldn't open ${file.name}: ${err.message}`, 8000); }
+      if (!sheet.rules) toast(chosen ? "This sheet didn't keep its rules data: it now uses the files you picked. Save to keep them in it." : `This sheet didn't keep its rules data. Add some with ${RULES_BUTTON}.`, 8000);
+    } catch (err) { toast(`Couldn't open ${file.name}: ${err instanceof Rules.LoadError ? err.problems[0] : err.message}`, 10000); }
   };
   const picker = h("input", { type: "file", id: "start-open-file", accept: ".html", hidden: "" });
   picker.addEventListener("change", () => { if (picker.files[0]) openFile(picker.files[0]); });
@@ -5376,7 +5395,8 @@ function showStart() {
       h("div", { class: "new-char" }, name, h("button", { type: "button", class: "primary", id: "start-create", onclick: create }, "Create"))),
     h("section", { class: "card start-step" },
       h("h2", {}, "Open a sheet"),
-      h("p", { class: "hint" }, "Open a character's file to carry on with it in this version of Tome. Saving writes this version into it."),
+      h("p", { class: "hint" }, "Open a character's file to carry on with it in this version of Tome. Saving writes this version into it. " +
+        "Open sheets other people send you this way, not directly: here only their data is read, never their code."),
       h("button", { type: "button", id: "start-open", onclick: open }, "Open a sheet file…"), picker),
     $("footer.legal"));
   start.hidden = false;

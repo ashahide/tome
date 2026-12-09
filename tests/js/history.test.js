@@ -83,3 +83,14 @@ test("a file's deltas rebuild every version", () => {
   assert.deepEqual(back.map((v) => v.data), vs.map((v) => v.data));
   assert.deepEqual(back.map((v) => v.label), ["three", "two", "one"]);
 });
+
+test("a damaged history in a file is skipped, not trusted", () => {
+  assert.deepEqual(History.fromFile({ versions: "nope" }), []);
+  assert.deepEqual(History.fromFile({ versions: [null] }), []);
+  const [v] = History.fromFile({ versions: [{ version: 1, label: { x: 1 }, changes: [{ field: "name", from: "A", to: "B" }, 5, "x"], data: { name: "B" } }] });
+  assert.equal(v.label, "");
+  assert.deepEqual(v.changes, [{ field: "name", from: "A", to: "B" }]);
+  assert.equal(Object.prototype.polluted, undefined);
+  History.fromFile({ versions: [{ data: { name: "A" } }, { delta: JSON.parse('{"__proto__": {"polluted": 1}}') }] });
+  assert.equal({}.polluted, undefined);
+});

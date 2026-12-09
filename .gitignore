@@ -7,8 +7,8 @@
 # Your character sheets, if you keep them here
 /sheets/
 
-# Left from the Go version of Tome (database, its backups and exports, the
-# binary), kept out of git if they're still around
+# Local files that never belong in git: an old build of the program, its
+# database (personal data), backups and exports
 /tome
 *.duckdb
 *.duckdb.wal

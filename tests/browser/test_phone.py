@@ -17,8 +17,16 @@ def context(browser):
     ctx.close()
 
 
-def test_no_sideways_scrolling(sheet, page):
+# Fonts differ between machines (CI has none of the sheet's own), so check with
+# the default fonts and with a wide one: a row that can't shrink shows up there.
+WIDE_FONT = "* { font-family: 'DejaVu Sans', sans-serif !important; letter-spacing: 0.02em; }"
+
+
+@pytest.mark.parametrize("font", ["default", "wide"])
+def test_no_sideways_scrolling(sheet, page, font):
     sheet()
+    if font == "wide":
+        page.add_style_tag(content=WIDE_FONT)
     for name in PAGES:
         page.evaluate(f"showPage('{name}')")
         assert js(page, "document.documentElement.scrollWidth") <= 390, name
@@ -68,6 +76,6 @@ def test_tap_targets_and_tooltips(sheet, page):
 
 def test_opening_a_page_starts_at_the_top(page, tome):
     page.goto(tome.url("skills"))
-    page.wait_for_function("typeof state === 'object' && state")
+    page.wait_for_function("() => typeof state === 'object' && state")
     page.wait_for_timeout(200)
     assert js(page, "scrollY") == 0

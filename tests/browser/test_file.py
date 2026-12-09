@@ -119,7 +119,7 @@ def test_history_travels_with_the_file(sheet, page, context, errors, tome, tmp_p
     rows = other.locator("#history-dialog .history-row")
     assert "HP 10" in rows.first.inner_text() and "current" in rows.first.inner_text()
     other.locator("#history-dialog .history-row:has(b:text-is('HP 30')) button:text-is('Restore')").click()
-    other.wait_for_function("state.current_hp === 30")
+    other.wait_for_function("() => state.current_hp === 30")
     settled(other)
     other.keyboard.press("Control+z")
     assert other.evaluate("state.current_hp") == 10
@@ -142,7 +142,7 @@ def test_markup_in_names_stays_text(sheet, page, context, errors, tome, tmp_path
 def test_browsers_without_file_access_download_a_copy(page, tome):
     page.add_init_script("delete window.showSaveFilePicker")
     page.goto(tome.url())
-    page.wait_for_function("typeof state === 'object' && state")
+    page.wait_for_function("() => typeof state === 'object' && state")
     page.evaluate("state.notes = 'offline'; markDirty()")
     with page.expect_download() as dl:
         page.click("#btn-save")
@@ -150,3 +150,48 @@ def test_browsers_without_file_access_download_a_copy(page, tome):
     saved = Path(dl.value.path()).read_text()
     assert page_data(saved, "character-data")["notes"] == "offline"
     assert json.dumps(page_data(saved, "history-data"))
+
+
+def sent_sheet(tome, tmp_path, change):
+    """The test character's file as someone might send it: changed by `change`."""
+    page_text = tome.path.read_text()
+    char = page_data(page_text, "character-data")
+    rules = page_data(page_text, "rules-data")
+    change(char, rules)
+    path = tmp_path / "sent.html"
+    path.write_text(embed(embed(page_text, "character-data", char), "rules-data", rules))
+    return path
+
+
+def test_a_sheet_never_contacts_a_server(page, errors, tome, tmp_path):
+    def remote_portrait(char, _rules):
+        char["portrait"] = "http://127.0.0.1:9/pixel.png"
+    open_sheet(page, sent_sheet(tome, tmp_path, remote_portrait).as_uri())
+    assert page.evaluate("state.portrait") == ""
+    assert page.locator("img[src^='http']").count() == 0
+    # The page forbids loading anything, and saved sheets keep that rule.
+    csp = page.get_attribute('meta[http-equiv="Content-Security-Policy"]', "content")
+    assert "default-src 'none'" in csp and "img-src data: blob:" in csp
+    page.click("#btn-save")
+    settled(page)
+    assert "default-src 'none'" in page.evaluate("window.__saves")[-1]["text"]
+    # (The errors fixture fails the test on any web request.)
+
+
+def test_rules_data_in_a_sheet_is_checked(page, tome, tmp_path):
+    def tamper(_char, rules):
+        rules["records"][0]["fields"]["onload"] = "alert(1)"
+    open_sheet(page, sent_sheet(tome, tmp_path, tamper).as_uri())
+    assert page.evaluate("REF.empty") is True
+    assert "rules data failed a check" in text(page, "#toast") and "unknown field onload" in text(page, "#toast")
+
+
+def test_opening_a_tampered_sheet_from_the_start_screen_is_refused(page, blank, tome, tmp_path):
+    def tamper(_char, rules):
+        rules["records"][1]["kind"] = "constructor"
+    sent = sent_sheet(tome, tmp_path, tamper).read_text()
+    page.goto(blank.as_uri())
+    page.evaluate("([t, n]) => { window.__openText = t; window.__openName = n; }", [sent, "sent.html"])
+    page.click("#start-open")
+    page.wait_for_function("() => document.querySelector('#toast').textContent.includes('unknown kind')")
+    assert page.is_visible("#start") and page.is_hidden(".layout")
